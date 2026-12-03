@@ -17,7 +17,7 @@ export default function LoginPage() {
   return (
     <main className="flex min-h-screen items-center justify-center p-6">
       <form action={action} className="card w-full max-w-sm space-y-4">
-        <h1 className="text-lg font-semibold">Productivity Dashboard</h1>
+        <h1 className="font-serif text-2xl text-stone-900">Life Planner &amp; Tracker</h1>
         <input name="password" type="password" placeholder="Password" className="input" autoFocus required />
         {error && <p className="text-sm text-red-600">{error}</p>}
         <Submit />

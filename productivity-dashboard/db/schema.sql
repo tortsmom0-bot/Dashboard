@@ -1,21 +1,48 @@
--- Idempotent schema: safe to run on every deploy.
-CREATE TABLE IF NOT EXISTS tasks (
-  id          SERIAL PRIMARY KEY,
-  title       TEXT NOT NULL,
-  priority    SMALLINT NOT NULL DEFAULT 2 CHECK (priority BETWEEN 1 AND 3), -- 1 high, 2 medium, 3 low
-  due_date    DATE,
-  done        BOOLEAN NOT NULL DEFAULT FALSE,
-  completed_at TIMESTAMPTZ,
-  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+-- Idempotent schema: safe to run on every deploy (Vercel runs it before each build).
+
+-- ---------- Life areas ----------
+CREATE TABLE IF NOT EXISTS life_areas (
+  id         SERIAL PRIMARY KEY,
+  name       TEXT NOT NULL,
+  color      TEXT NOT NULL DEFAULT '#7fa88b',
+  icon       TEXT NOT NULL DEFAULT 'sprout',
+  position   INTEGER NOT NULL DEFAULT 0,
+  archived   BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+INSERT INTO life_areas (name, color, icon, position)
+SELECT * FROM (VALUES
+  ('Health & Fitness',     '#7fa88b', 'dumbbell',  1),
+  ('Finance',              '#e3b75a', 'coins',     2),
+  ('Work',                 '#7d9ee8', 'laptop',    3),
+  ('Business',             '#a88bdc', 'briefcase', 4),
+  ('Food & Nutrition',     '#ee8a7e', 'utensils',  5),
+  ('Reading',              '#5fb9c0', 'book-open', 6),
+  ('Knowledge & Research', '#9a7fe0', 'lightbulb', 7)
+) AS seed(name, color, icon, position)
+WHERE NOT EXISTS (SELECT 1 FROM life_areas);
+
+-- ---------- Tasks (Work & Business card) ----------
+CREATE TABLE IF NOT EXISTS tasks (
+  id           SERIAL PRIMARY KEY,
+  title        TEXT NOT NULL,
+  priority     SMALLINT NOT NULL DEFAULT 2 CHECK (priority BETWEEN 1 AND 3),
+  due_date     DATE,
+  done         BOOLEAN NOT NULL DEFAULT FALSE,
+  completed_at TIMESTAMPTZ,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS list TEXT NOT NULL DEFAULT 'work';
 CREATE INDEX IF NOT EXISTS tasks_done_idx ON tasks (done, due_date);
 
+-- ---------- Habits ----------
 CREATE TABLE IF NOT EXISTS habits (
   id         SERIAL PRIMARY KEY,
   name       TEXT NOT NULL,
   archived   BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE habits ADD COLUMN IF NOT EXISTS area_id INTEGER REFERENCES life_areas(id) ON DELETE SET NULL;
 
 CREATE TABLE IF NOT EXISTS habit_checkins (
   habit_id INTEGER NOT NULL REFERENCES habits(id) ON DELETE CASCADE,
@@ -23,6 +50,61 @@ CREATE TABLE IF NOT EXISTS habit_checkins (
   PRIMARY KEY (habit_id, day)
 );
 
+-- ---------- Daily plan (time blocks) ----------
+CREATE TABLE IF NOT EXISTS plan_items (
+  id         SERIAL PRIMARY KEY,
+  day        DATE NOT NULL,
+  start_time TIME NOT NULL,
+  end_time   TIME,
+  title      TEXT NOT NULL,
+  area_id    INTEGER REFERENCES life_areas(id) ON DELETE SET NULL,
+  done       BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS plan_items_day_idx ON plan_items (day, start_time);
+
+-- ---------- Calendar ----------
+CREATE TABLE IF NOT EXISTS events (
+  id         SERIAL PRIMARY KEY,
+  day        DATE NOT NULL,
+  title      TEXT NOT NULL,
+  area_id    INTEGER REFERENCES life_areas(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS events_day_idx ON events (day);
+
+-- ---------- Goals ----------
+CREATE TABLE IF NOT EXISTS goals (
+  id         SERIAL PRIMARY KEY,
+  title      TEXT NOT NULL,
+  horizon    TEXT NOT NULL DEFAULT 'short' CHECK (horizon IN ('short', 'medium', 'long')),
+  area_id    INTEGER REFERENCES life_areas(id) ON DELETE SET NULL,
+  done       BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- ---------- Food & nutrition (one row per day) ----------
+CREATE TABLE IF NOT EXISTS meals (
+  day       DATE PRIMARY KEY,
+  breakfast TEXT,
+  lunch     TEXT,
+  dinner    TEXT,
+  calories  INTEGER CHECK (calories IS NULL OR calories BETWEEN 0 AND 20000)
+);
+
+-- ---------- Finance ----------
+CREATE TABLE IF NOT EXISTS transactions (
+  id          SERIAL PRIMARY KEY,
+  day         DATE NOT NULL,
+  kind        TEXT NOT NULL CHECK (kind IN ('income', 'expense')),
+  category    TEXT NOT NULL,
+  description TEXT,
+  amount      NUMERIC(12, 2) NOT NULL CHECK (amount > 0),
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS transactions_day_idx ON transactions (day);
+
+-- ---------- Focus sessions (Focus page) ----------
 CREATE TABLE IF NOT EXISTS focus_sessions (
   id         SERIAL PRIMARY KEY,
   minutes    INTEGER NOT NULL CHECK (minutes > 0 AND minutes <= 600),
@@ -32,6 +114,7 @@ CREATE TABLE IF NOT EXISTS focus_sessions (
 );
 CREATE INDEX IF NOT EXISTS focus_sessions_day_idx ON focus_sessions (day);
 
+-- ---------- Notes & resources ----------
 CREATE TABLE IF NOT EXISTS notes (
   id         SERIAL PRIMARY KEY,
   body       TEXT NOT NULL,
@@ -39,3 +122,17 @@ CREATE TABLE IF NOT EXISTS notes (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE notes ADD COLUMN IF NOT EXISTS url TEXT;
+
+-- ---------- Page settings ----------
+CREATE TABLE IF NOT EXISTS settings (
+  key   TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+INSERT INTO settings (key, value) VALUES
+  ('title',    'Life Planner & Tracker'),
+  ('subtitle', 'Plan your days. Track your progress. Build the life you want.'),
+  ('quote',    'Discipline today, freedom tomorrow.'),
+  ('motto',    'Small steps every day lead to big results.'),
+  ('banner',   '')
+ON CONFLICT (key) DO NOTHING;

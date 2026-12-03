@@ -1,49 +1,77 @@
 import "server-only";
 import { query } from "./db";
-import { addDays, lastNDays, todayISO } from "./dates";
+import { addDays, addMonths, lastNDays, monthStart, todayISO, weekDays, TIME_ZONE } from "./dates";
 
-export type Task = {
-  id: number;
-  title: string;
-  priority: 1 | 2 | 3;
-  due_date: string | null;
-  done: boolean;
-};
-export type Habit = { id: number; name: string; days: string[]; streak: number };
-export type Note = { id: number; body: string; pinned: boolean; updated_at: string };
+export type Area = { id: number; name: string; color: string; icon: string };
+export type Task = { id: number; title: string; list: string; priority: 1 | 2 | 3; due_date: string | null; done: boolean };
+export type Habit = { id: number; name: string; area_id: number | null; days: string[]; streak: number };
+export type PlanItem = { id: number; start_time: string; end_time: string | null; title: string; area_id: number | null; done: boolean };
+export type CalEvent = { id: number; day: string; title: string; area_id: number | null };
+export type Goal = { id: number; title: string; horizon: "short" | "medium" | "long"; area_id: number | null; done: boolean };
+export type Meal = { day: string; breakfast: string | null; lunch: string | null; dinner: string | null; calories: number | null };
+export type Txn = { id: number; day: string; kind: "income" | "expense"; category: string; description: string | null; amount: number };
+export type Note = { id: number; body: string; url: string | null; pinned: boolean; updated_at: string };
 export type FocusDay = { day: string; minutes: number };
+export type Settings = { title: string; subtitle: string; quote: string; motto: string; banner: string };
+
+const D = (col: string) => `to_char(${col}, 'YYYY-MM-DD') AS ${col.split(".").pop()}`;
+
+export async function getSettings(): Promise<Settings> {
+  const rows = await query<{ key: string; value: string }>(`SELECT key, value FROM settings`);
+  const s: Record<string, string> = { title: "Life Planner & Tracker", subtitle: "", quote: "", motto: "", banner: "" };
+  for (const r of rows) s[r.key] = r.value;
+  return s as Settings;
+}
+
+export async function getAreas(includeArchived = false): Promise<(Area & { archived: boolean })[]> {
+  return query(
+    `SELECT id, name, color, icon, archived FROM life_areas ${includeArchived ? "" : "WHERE NOT archived"} ORDER BY position, id`,
+  );
+}
+
+/** Which (area, day) pairs had activity: a habit checked or a plan block done. */
+export async function getAreaActivity(from: string, to: string): Promise<Map<number, Set<string>>> {
+  const rows = await query<{ area_id: number; day: string }>(
+    `SELECT DISTINCT area_id, to_char(day, 'YYYY-MM-DD') AS day FROM (
+        SELECT h.area_id, c.day FROM habit_checkins c JOIN habits h ON h.id = c.habit_id
+         WHERE h.area_id IS NOT NULL AND c.day BETWEEN $1::date AND $2::date
+        UNION
+        SELECT area_id, day FROM plan_items
+         WHERE done AND area_id IS NOT NULL AND day BETWEEN $1::date AND $2::date
+      ) a`,
+    [from, to],
+  );
+  const map = new Map<number, Set<string>>();
+  for (const r of rows) {
+    if (!map.has(r.area_id)) map.set(r.area_id, new Set());
+    map.get(r.area_id)!.add(r.day);
+  }
+  return map;
+}
 
 export async function getTasks(): Promise<Task[]> {
-  // Open tasks first (by priority, then due date), then tasks finished today.
   return query<Task>(
-    `SELECT id, title, priority, to_char(due_date, 'YYYY-MM-DD') AS due_date, done
-       FROM tasks
+    `SELECT id, title, list, priority, ${D("due_date")}, done FROM tasks
       WHERE NOT done OR (completed_at AT TIME ZONE $1)::date = $2::date
       ORDER BY done, priority, due_date NULLS LAST, created_at`,
-    [process.env.APP_TIME_ZONE || "UTC", todayISO()],
+    [TIME_ZONE, todayISO()],
   );
 }
 
 function streakFrom(days: Set<string>, today: string): number {
-  // A streak survives if today isn't checked yet but yesterday was.
   let cursor = days.has(today) ? today : addDays(today, -1);
   let n = 0;
-  while (days.has(cursor)) {
-    n++;
-    cursor = addDays(cursor, -1);
-  }
+  while (days.has(cursor)) { n++; cursor = addDays(cursor, -1); }
   return n;
 }
 
 export async function getHabits(): Promise<Habit[]> {
   const today = todayISO();
-  const habits = await query<{ id: number; name: string }>(
-    `SELECT id, name FROM habits WHERE NOT archived ORDER BY created_at`,
+  const habits = await query<{ id: number; name: string; area_id: number | null }>(
+    `SELECT id, name, area_id FROM habits WHERE NOT archived ORDER BY created_at`,
   );
-  // Look back far enough to compute streaks up to a year.
   const checkins = await query<{ habit_id: number; day: string }>(
-    `SELECT habit_id, to_char(day, 'YYYY-MM-DD') AS day
-       FROM habit_checkins WHERE day > $1::date - 366`,
+    `SELECT habit_id, ${D("day")} FROM habit_checkins WHERE day > $1::date - 366`,
     [today],
   );
   const byHabit = new Map<number, Set<string>>();
@@ -57,20 +85,74 @@ export async function getHabits(): Promise<Habit[]> {
   });
 }
 
-export async function getFocusByDay(n = 7): Promise<FocusDay[]> {
-  const days = lastNDays(n);
-  const rows = await query<{ day: string; minutes: string | number }>(
-    `SELECT to_char(day, 'YYYY-MM-DD') AS day, SUM(minutes) AS minutes
-       FROM focus_sessions WHERE day >= $1::date GROUP BY day`,
-    [days[0]],
+export async function getPlan(day = todayISO()): Promise<PlanItem[]> {
+  return query<PlanItem>(
+    `SELECT id, to_char(start_time, 'HH24:MI') AS start_time, to_char(end_time, 'HH24:MI') AS end_time,
+            title, area_id, done
+       FROM plan_items WHERE day = $1::date ORDER BY start_time, id`,
+    [day],
   );
-  const map = new Map(rows.map((r) => [r.day, Number(r.minutes)]));
-  return days.map((day) => ({ day, minutes: map.get(day) ?? 0 }));
+}
+
+export async function getEvents(from: string, to: string): Promise<CalEvent[]> {
+  return query<CalEvent>(
+    `SELECT id, ${D("day")}, title, area_id FROM events WHERE day BETWEEN $1::date AND $2::date ORDER BY day, id`,
+    [from, to],
+  );
+}
+
+export async function getGoals(): Promise<Goal[]> {
+  return query<Goal>(`SELECT id, title, horizon, area_id, done FROM goals ORDER BY done, created_at`);
+}
+
+export async function getMeals(days = weekDays()): Promise<Meal[]> {
+  const rows = await query<Meal>(
+    `SELECT ${D("day")}, breakfast, lunch, dinner, calories FROM meals WHERE day BETWEEN $1::date AND $2::date`,
+    [days[0], days[6]],
+  );
+  const map = new Map(rows.map((r) => [r.day, r]));
+  return days.map((day) => map.get(day) ?? { day, breakfast: null, lunch: null, dinner: null, calories: null });
+}
+
+export async function getFinance() {
+  const today = todayISO();
+  const thisMonth = monthStart(today);
+  const lastMonth = `${addMonths(thisMonth.slice(0, 7), -1)}-01`;
+  const totals = await query<{ month: string; kind: string; total: string }>(
+    `SELECT to_char(date_trunc('month', day), 'YYYY-MM-DD') AS month, kind, SUM(amount) AS total
+       FROM transactions WHERE day >= $1::date GROUP BY 1, 2`,
+    [lastMonth],
+  );
+  const t = (m: string, k: string) => Number(totals.find((r) => r.month === m && r.kind === k)?.total ?? 0);
+  const recent = await query<Txn & { amount: string }>(
+    `SELECT id, ${D("day")}, kind, category, description, amount FROM transactions ORDER BY day DESC, id DESC LIMIT 6`,
+  );
+  const cur = { income: t(thisMonth, "income"), expense: t(thisMonth, "expense") };
+  const prev = { income: t(lastMonth, "income"), expense: t(lastMonth, "expense") };
+  return {
+    income: cur.income,
+    expense: cur.expense,
+    savings: cur.income - cur.expense,
+    prevIncome: prev.income,
+    prevExpense: prev.expense,
+    prevSavings: prev.income - prev.expense,
+    recent: recent.map((r) => ({ ...r, amount: Number(r.amount) })) as Txn[],
+  };
 }
 
 export async function getNotes(): Promise<Note[]> {
   return query<Note>(
-    `SELECT id, body, pinned, to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS updated_at
+    `SELECT id, body, url, pinned, to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS updated_at
        FROM notes ORDER BY pinned DESC, updated_at DESC LIMIT 50`,
   );
+}
+
+export async function getFocusByDay(n = 7): Promise<FocusDay[]> {
+  const days = lastNDays(n);
+  const rows = await query<{ day: string; minutes: string | number }>(
+    `SELECT ${D("day")}, SUM(minutes) AS minutes FROM focus_sessions WHERE day >= $1::date GROUP BY day`,
+    [days[0]],
+  );
+  const map = new Map(rows.map((r) => [r.day, Number(r.minutes)]));
+  return days.map((day) => ({ day, minutes: map.get(day) ?? 0 }));
 }

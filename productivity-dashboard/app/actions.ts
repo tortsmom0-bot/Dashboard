@@ -2,89 +2,246 @@
 
 import { revalidatePath } from "next/cache";
 import { query } from "@/lib/db";
-import { todayISO } from "@/lib/dates";
+import { addDays, todayISO } from "@/lib/dates";
 
-const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
-const id = (fd: FormData) => {
-  const n = Number(fd.get("id"));
-  if (!Number.isInteger(n) || n <= 0) throw new Error("Invalid id");
+// ---------- form helpers ----------
+const str = (fd: FormData, k: string, max = 300) => String(fd.get(k) ?? "").trim().slice(0, max);
+const id = (fd: FormData, k = "id") => {
+  const n = Number(fd.get(k));
+  if (!Number.isInteger(n) || n <= 0) throw new Error(`Invalid ${k}`);
   return n;
 };
-const done = () => revalidatePath("/");
+const optId = (fd: FormData, k: string) => {
+  const n = Number(fd.get(k));
+  return Number.isInteger(n) && n > 0 ? n : null;
+};
+const date = (fd: FormData, k: string, fallback: string | null = todayISO()) => {
+  const v = str(fd, k);
+  return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : fallback;
+};
+const time = (fd: FormData, k: string) => {
+  const v = str(fd, k);
+  return /^\d{2}:\d{2}$/.test(v) ? v : null;
+};
+const refresh = () => {
+  revalidatePath("/", "layout");
+};
 
-// ---- Tasks ----
+// ---------- Tasks ----------
 export async function addTask(fd: FormData) {
-  const title = str(fd, "title").slice(0, 300);
+  const title = str(fd, "title");
   if (!title) return;
+  const list = ["work", "research"].includes(str(fd, "list")) ? str(fd, "list") : "work";
   const priority = [1, 2, 3].includes(Number(fd.get("priority"))) ? Number(fd.get("priority")) : 2;
-  const due = /^\d{4}-\d{2}-\d{2}$/.test(str(fd, "due_date")) ? str(fd, "due_date") : null;
-  await query(`INSERT INTO tasks (title, priority, due_date) VALUES ($1, $2, $3)`, [title, priority, due]);
-  done();
+  await query(`INSERT INTO tasks (title, list, priority, due_date) VALUES ($1, $2, $3, $4)`, [
+    title, list, priority, date(fd, "due_date", null),
+  ]);
+  refresh();
 }
-
 export async function toggleTask(fd: FormData) {
   await query(
     `UPDATE tasks SET done = NOT done, completed_at = CASE WHEN done THEN NULL ELSE now() END WHERE id = $1`,
     [id(fd)],
   );
-  done();
+  refresh();
 }
-
 export async function deleteTask(fd: FormData) {
   await query(`DELETE FROM tasks WHERE id = $1`, [id(fd)]);
-  done();
+  refresh();
 }
 
-// ---- Habits ----
+// ---------- Habits ----------
 export async function addHabit(fd: FormData) {
-  const name = str(fd, "name").slice(0, 100);
+  const name = str(fd, "name", 100);
   if (!name) return;
-  await query(`INSERT INTO habits (name) VALUES ($1)`, [name]);
-  done();
+  await query(`INSERT INTO habits (name, area_id) VALUES ($1, $2)`, [name, optId(fd, "area_id")]);
+  refresh();
 }
-
 export async function toggleHabitDay(fd: FormData) {
-  const day = str(fd, "day");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day > todayISO()) throw new Error("Invalid day");
+  const day = date(fd, "day", null);
+  if (!day || day > todayISO()) throw new Error("Invalid day");
   const habitId = id(fd);
   const removed = await query(`DELETE FROM habit_checkins WHERE habit_id = $1 AND day = $2 RETURNING habit_id`, [habitId, day]);
   if (removed.length === 0) {
     await query(`INSERT INTO habit_checkins (habit_id, day) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [habitId, day]);
   }
-  done();
+  refresh();
 }
-
 export async function archiveHabit(fd: FormData) {
   await query(`UPDATE habits SET archived = TRUE WHERE id = $1`, [id(fd)]);
-  done();
+  refresh();
 }
 
-// ---- Focus ----
+// ---------- Daily plan ----------
+export async function addPlanItem(fd: FormData) {
+  const title = str(fd, "title", 200);
+  const start = time(fd, "start_time");
+  if (!title || !start) return;
+  await query(
+    `INSERT INTO plan_items (day, start_time, end_time, title, area_id) VALUES ($1, $2, $3, $4, $5)`,
+    [date(fd, "day"), start, time(fd, "end_time"), title, optId(fd, "area_id")],
+  );
+  refresh();
+}
+export async function togglePlanItem(fd: FormData) {
+  await query(`UPDATE plan_items SET done = NOT done WHERE id = $1`, [id(fd)]);
+  refresh();
+}
+export async function deletePlanItem(fd: FormData) {
+  await query(`DELETE FROM plan_items WHERE id = $1`, [id(fd)]);
+  refresh();
+}
+/** Copy the most recent day's plan that has items onto today (unchecked). */
+export async function copyPreviousPlan() {
+  const today = todayISO();
+  const prev = await query<{ day: string }>(
+    `SELECT to_char(MAX(day), 'YYYY-MM-DD') AS day FROM plan_items WHERE day < $1::date AND day >= $2::date`,
+    [today, addDays(today, -30)],
+  );
+  if (!prev[0]?.day) return;
+  await query(
+    `INSERT INTO plan_items (day, start_time, end_time, title, area_id)
+     SELECT $1::date, start_time, end_time, title, area_id FROM plan_items WHERE day = $2::date`,
+    [today, prev[0].day],
+  );
+  refresh();
+}
+
+// ---------- Calendar ----------
+export async function addEvent(fd: FormData) {
+  const title = str(fd, "title", 100);
+  if (!title) return;
+  await query(`INSERT INTO events (day, title, area_id) VALUES ($1, $2, $3)`, [date(fd, "day"), title, optId(fd, "area_id")]);
+  refresh();
+}
+export async function deleteEvent(fd: FormData) {
+  await query(`DELETE FROM events WHERE id = $1`, [id(fd)]);
+  refresh();
+}
+
+// ---------- Goals ----------
+export async function addGoal(fd: FormData) {
+  const title = str(fd, "title", 200);
+  if (!title) return;
+  const horizon = ["short", "medium", "long"].includes(str(fd, "horizon")) ? str(fd, "horizon") : "short";
+  await query(`INSERT INTO goals (title, horizon, area_id) VALUES ($1, $2, $3)`, [title, horizon, optId(fd, "area_id")]);
+  refresh();
+}
+export async function toggleGoal(fd: FormData) {
+  await query(`UPDATE goals SET done = NOT done WHERE id = $1`, [id(fd)]);
+  refresh();
+}
+export async function deleteGoal(fd: FormData) {
+  await query(`DELETE FROM goals WHERE id = $1`, [id(fd)]);
+  refresh();
+}
+
+// ---------- Meals ----------
+export async function saveMeal(fd: FormData) {
+  const cal = Number(str(fd, "calories"));
+  // Blank fields keep whatever was saved before for that day.
+  await query(
+    `INSERT INTO meals (day, breakfast, lunch, dinner, calories) VALUES ($1, NULLIF($2, ''), NULLIF($3, ''), NULLIF($4, ''), $5)
+     ON CONFLICT (day) DO UPDATE SET
+       breakfast = COALESCE(EXCLUDED.breakfast, meals.breakfast),
+       lunch     = COALESCE(EXCLUDED.lunch, meals.lunch),
+       dinner    = COALESCE(EXCLUDED.dinner, meals.dinner),
+       calories  = COALESCE(EXCLUDED.calories, meals.calories)`,
+    [date(fd, "day"), str(fd, "breakfast", 100), str(fd, "lunch", 100), str(fd, "dinner", 100),
+     Number.isFinite(cal) && cal > 0 && cal <= 20000 ? Math.round(cal) : null],
+  );
+  refresh();
+}
+export async function clearMeal(fd: FormData) {
+  const day = date(fd, "day", null);
+  if (day) await query(`DELETE FROM meals WHERE day = $1`, [day]);
+  refresh();
+}
+
+// ---------- Finance ----------
+export async function addTransaction(fd: FormData) {
+  const amount = Number(str(fd, "amount").replace(/[$,]/g, ""));
+  const category = str(fd, "category", 60);
+  if (!(amount > 0) || amount > 1e9 || !category) return;
+  const kind = str(fd, "kind") === "income" ? "income" : "expense";
+  await query(
+    `INSERT INTO transactions (day, kind, category, description, amount) VALUES ($1, $2, $3, NULLIF($4, ''), $5)`,
+    [date(fd, "day"), kind, category, str(fd, "description", 200), amount.toFixed(2)],
+  );
+  refresh();
+}
+export async function deleteTransaction(fd: FormData) {
+  await query(`DELETE FROM transactions WHERE id = $1`, [id(fd)]);
+  refresh();
+}
+
+// ---------- Notes & resources ----------
+export async function addNote(fd: FormData) {
+  const body = str(fd, "body", 5000);
+  if (!body) return;
+  let url: string | null = str(fd, "url", 2000) || null;
+  if (url && !/^https?:\/\//i.test(url)) url = `https://${url}`;
+  try {
+    if (url) new URL(url);
+  } catch {
+    url = null;
+  }
+  await query(`INSERT INTO notes (body, url) VALUES ($1, $2)`, [body, url]);
+  refresh();
+}
+export async function togglePinNote(fd: FormData) {
+  await query(`UPDATE notes SET pinned = NOT pinned WHERE id = $1`, [id(fd)]);
+  refresh();
+}
+export async function deleteNote(fd: FormData) {
+  await query(`DELETE FROM notes WHERE id = $1`, [id(fd)]);
+  refresh();
+}
+
+// ---------- Focus ----------
 export async function logFocusSession(minutes: number, label?: string) {
   const m = Math.round(minutes);
   if (!Number.isFinite(m) || m < 1 || m > 600) return;
   await query(`INSERT INTO focus_sessions (minutes, label, day) VALUES ($1, $2, $3)`, [
-    m,
-    label?.trim().slice(0, 200) || null,
-    todayISO(),
+    m, label?.trim().slice(0, 200) || null, todayISO(),
   ]);
-  done();
+  refresh();
 }
 
-// ---- Notes ----
-export async function addNote(fd: FormData) {
-  const body = str(fd, "body").slice(0, 5000);
-  if (!body) return;
-  await query(`INSERT INTO notes (body) VALUES ($1)`, [body]);
-  done();
+// ---------- Settings ----------
+export async function saveSettings(fd: FormData) {
+  for (const key of ["title", "subtitle", "quote", "motto", "banner"]) {
+    let value = str(fd, key, key === "banner" ? 2000 : 200);
+    if (key === "banner" && value && !/^https:\/\//i.test(value)) value = "";
+    await query(
+      `INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+      [key, value],
+    );
+  }
+  refresh();
 }
 
-export async function togglePinNote(fd: FormData) {
-  await query(`UPDATE notes SET pinned = NOT pinned WHERE id = $1`, [id(fd)]);
-  done();
+const HEX = /^#[0-9a-f]{6}$/i;
+export async function addArea(fd: FormData) {
+  const name = str(fd, "name", 60);
+  if (!name) return;
+  const color = HEX.test(str(fd, "color")) ? str(fd, "color") : "#7fa88b";
+  await query(
+    `INSERT INTO life_areas (name, color, icon, position) VALUES ($1, $2, $3, (SELECT COALESCE(MAX(position), 0) + 1 FROM life_areas))`,
+    [name, color, str(fd, "icon", 30) || "sprout"],
+  );
+  refresh();
 }
-
-export async function deleteNote(fd: FormData) {
-  await query(`DELETE FROM notes WHERE id = $1`, [id(fd)]);
-  done();
+export async function updateArea(fd: FormData) {
+  const name = str(fd, "name", 60);
+  if (!name) return;
+  const color = HEX.test(str(fd, "color")) ? str(fd, "color") : "#7fa88b";
+  await query(`UPDATE life_areas SET name = $2, color = $3, icon = $4 WHERE id = $1`, [
+    id(fd), name, color, str(fd, "icon", 30) || "sprout",
+  ]);
+  refresh();
+}
+export async function toggleArchiveArea(fd: FormData) {
+  await query(`UPDATE life_areas SET archived = NOT archived WHERE id = $1`, [id(fd)]);
+  refresh();
 }

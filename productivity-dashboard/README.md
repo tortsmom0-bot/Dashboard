@@ -1,15 +1,20 @@
-# Productivity Dashboard 
+# Life Planner & Tracker
 
-A personal dashboard built with **Next.js 14 (App Router)**, **Neon Postgres** and **Tailwind**, made to deploy on **Vercel**.
+A personal planner and tracker built with **Next.js 14 (App Router)**, **Neon Postgres** and **Tailwind**, made to deploy on **Vercel**.
 
-- **Tasks**: priority, due dates, overdue and due-today flags. Tasks finished today stay visible until midnight.
-- **Habits**: a 7-day check-in grid with streaks. You can back-fill missed days.
-- **Focus timer**: 15, 25 or 50 minute sessions. Finished sessions are logged to the database, and you can stop early and log the minutes so far. The timer keeps running through a page reload.
-- **Focus chart**: minutes per day for the last 7 days.
-- **Quick notes**: pin or delete.
-- **Password lock**: one password for the whole dashboard (`DASHBOARD_PASSWORD`), with an httpOnly signed cookie that lasts 30 days.
-
-All changes go through Server Actions. There's no separate API layer.
+**Sections (everything is saved to the database):**
+- **Life Areas**: seven areas to start (Health & Fitness, Finance, Work, Business, Food & Nutrition, Reading, Knowledge & Research). Each shows how many days this week you were active in it. A day counts when you check off a habit or finish a plan block in that area.
+- **Today's Plan**: time blocks for the day, tagged by area. "Copy my last plan" reuses your most recent day.
+- **Weekly Overview** and **Progress**: area activity for this week and for this month.
+- **Habit Tracker**: a Monday–Sunday grid with streaks. Each habit can belong to an area.
+- **Calendar**: month view of events, plus tasks on their due dates.
+- **Goals**: short, medium and long term.
+- **Food & Nutrition**: breakfast, lunch, dinner and calories for each day of the week.
+- **Finance**: income, expenses and savings this month compared with last month, plus recent transactions.
+- **Work & Business**: work tasks and a research/knowledge list.
+- **Notes & Resources**: notes and quick links.
+- **Quick Add** in the sidebar, the **Focus Timer** page (pomodoro plus a minutes chart), and **Settings**, where you edit the title, quote, banner image and life areas (rename, recolor, change the icon, add, hide).
+- **Password lock**: one password for the whole dashboard (`DASHBOARD_PASSWORD`).
 
 ## Deploy to Vercel + Neon
 
@@ -42,11 +47,17 @@ If `DATABASE_URL` points at `*.neon.tech`, `lib/db.ts` uses Neon's serverless HT
 ```
 app/
   page.tsx           dashboard (server component, parallel data fetches)
-  actions.ts         server actions for tasks, habits, focus and notes
+  settings/, focus/  settings page, focus timer page
+  actions.ts         every server action (form handlers)
   login/             password screen, login/logout actions
-components/          Tasks, Habits, FocusTimer, FocusChart, Notes
+components/
+  Shell.tsx          banner, title and sidebar around every page
+  dash/              dashboard sections (Overview, Middle, Bottom)
+  forms.tsx          add forms shared by the sections and Quick Add
+  ui.tsx             cards, chips, bars, checkboxes
 lib/db.ts            query helper (Neon HTTP or node-postgres)
 lib/data.ts          read queries
+lib/icons.tsx        icons available for life areas
 lib/dates.ts         time-zone-aware "today" helpers
 middleware.ts        password gate
 db/schema.sql        tables
