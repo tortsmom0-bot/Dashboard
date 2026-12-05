@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { Timer } from "lucide-react";
 import { logFocusSession } from "@/app/actions";
 
 type State =
@@ -91,7 +92,11 @@ export function FocusTimer() {
 
   return (
     <section className="card">
-      <h2 className="card-title">Focus timer</h2>
+      <header className="mb-3 flex items-center gap-2">
+        <h2 className="flex items-center gap-2 text-[15px] font-semibold text-stone-800">
+          <Timer className="h-[18px] w-[18px] text-stone-700" strokeWidth={1.8} aria-hidden /> Focus timer
+        </h2>
+      </header>
 
       <div className="mb-4 flex gap-2" role="group" aria-label="Session length">
         {PRESETS.map((m) => (
@@ -99,8 +104,8 @@ export function FocusTimer() {
             key={m}
             disabled={state.status !== "idle"}
             onClick={() => setState({ status: "idle", durationMin: m })}
-            className={`rounded-lg px-3 py-1 text-sm ${
-              state.durationMin === m ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900" : "bg-zinc-100 dark:bg-zinc-800"
+            className={`rounded-lg border px-3 py-1 text-[13px] ${
+              state.durationMin === m ? "border-stone-800 font-medium text-stone-900" : "border-stone-200 text-stone-600 hover:bg-stone-50"
             } disabled:opacity-60`}
           >
             {m}m
@@ -108,11 +113,11 @@ export function FocusTimer() {
         ))}
       </div>
 
-      <p className="text-center font-mono text-5xl font-semibold tabular-nums" aria-live="off">
+      <p className="text-center font-serif text-6xl tabular-nums tracking-tight text-stone-800" aria-live="off">
         {fmt(remaining)}
       </p>
-      <div className="my-4 h-1.5 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
-        <div className="h-full rounded-full bg-blue-600 transition-[width] duration-300" style={{ width: `${progress * 100}%` }} />
+      <div className="my-4 h-1.5 overflow-hidden rounded-full bg-stone-100">
+        <div className="h-full rounded-full bg-[var(--accent)] transition-[width] duration-300" style={{ width: `${progress * 100}%` }} />
       </div>
 
       <input
@@ -134,17 +139,17 @@ export function FocusTimer() {
         {state.status !== "idle" && (
           <>
             {elapsedMin >= 1 && remaining > 0 && (
-              <button className="btn bg-emerald-600 hover:bg-emerald-700" onClick={() => save(elapsedMin)} disabled={pending}>
+              <button className="btn" onClick={() => save(elapsedMin)} disabled={pending}>
                 Finish &amp; log {elapsedMin}m
               </button>
             )}
-            <button className="btn bg-zinc-200 text-zinc-800 hover:bg-zinc-300 dark:bg-zinc-800 dark:text-zinc-100" onClick={reset}>
+            <button className="btn-ghost border border-stone-200 px-3 text-[13px]" onClick={reset}>
               Reset
             </button>
           </>
         )}
       </div>
-      {message && <p className="mt-3 text-sm text-emerald-700 dark:text-emerald-400">{message}</p>}
+      {message && <p className="mt-3 text-[13px] text-emerald-700">{message}</p>}
     </section>
   );
 }

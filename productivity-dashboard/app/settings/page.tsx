@@ -138,8 +138,9 @@ export default async function SettingsPage() {
       <Card title="Life Areas" icon={Grid2x2}>
         <ul className="space-y-2">
           {areas.map((a) => (
-            <li key={a.id} className={`flex flex-wrap items-center gap-2 ${a.archived ? "opacity-50" : ""}`}>
-              <form action={updateArea} className="flex flex-1 flex-wrap items-center gap-2">
+            // On phones each area is its own bordered box, so its controls read as one group when they wrap.
+            <li key={a.id} className={`flex flex-wrap items-center gap-2 rounded-lg border border-stone-200 p-2 sm:border-0 sm:p-0 ${a.archived ? "opacity-50" : ""}`}>
+              <form action={updateArea} className="contents">
                 <input type="hidden" name="id" value={a.id} />
                 <AreaBadgeIcon area={a} />
                 <input name="name" defaultValue={a.name} className="input min-w-[140px] flex-1" required maxLength={60} aria-label={`Name of ${a.name}`} />

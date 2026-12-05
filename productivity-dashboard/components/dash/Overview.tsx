@@ -98,8 +98,8 @@ export function WeeklyOverview({ areas, activity, week, today }: { areas: Area[]
             <tr>
               <th className="th text-left"><span className="sr-only">Area</span></th>
               {week.map((d) => (
-                <th key={d} className={`th text-center ${d === today ? "font-semibold text-stone-800" : ""}`}>
-                  {fmt(d, { weekday: "short" }).slice(0, 2)}<br />{fmt(d, { day: "numeric" })}
+                <th key={d} className={`th w-7 text-center text-[10px] uppercase leading-tight tracking-wide ${d === today ? "font-semibold text-stone-800" : ""}`}>
+                  {fmt(d, { weekday: "short" }).slice(0, 2)}<br /><span className="text-[12px] normal-case tracking-normal tabular-nums">{fmt(d, { day: "numeric" })}</span>
                 </th>
               ))}
             </tr>

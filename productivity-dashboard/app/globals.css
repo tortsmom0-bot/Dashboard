@@ -88,3 +88,20 @@ html[data-dark] .text-sky-600 { color: #7dd3fc; }
 html[data-dark] section[aria-label="Weekly theme"] { background: linear-gradient(100deg, var(--accent-soft), var(--surface) 60%) !important; }
 html[data-dark] .banner { filter: brightness(0.55) saturate(0.85); }
 html[data-dark] .backdrop\:bg-stone-900\/30::backdrop { background-color: rgba(0, 0, 0, 0.6); }
+
+/* Horizontal scrollers on phones: fade the right edge so it's clear there is more. */
+.scroll-fade {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+  scrollbar-width: none;
+}
+.scroll-fade::-webkit-scrollbar { display: none; }
+
+/* Banner quote sits above the (dimmed in dark mode) art; a soft halo keeps it legible on any picture. */
+.banner-quote { text-shadow: 0 0 12px var(--bg), 0 0 4px var(--bg); }
+html[data-dark] .banner-quote { text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7); }
+
+/* Chart text and grid lines in dark mode */
+html[data-dark] .stroke-stone-200 { stroke: var(--line); }
+html[data-dark] .fill-stone-800 { fill: #f5f4f2; }
+html[data-dark] .fill-stone-400 { fill: #8b8781; }
