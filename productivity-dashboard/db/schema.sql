@@ -136,3 +136,28 @@ INSERT INTO settings (key, value) VALUES
   ('motto',    'Small steps every day lead to big results.'),
   ('banner',   '')
 ON CONFLICT (key) DO NOTHING;
+
+-- ---------- Apple Calendar (read-only copy, one row per occurrence) ----------
+CREATE TABLE IF NOT EXISTS external_events (
+  id         SERIAL PRIMARY KEY,
+  uid        TEXT NOT NULL,
+  calendar   TEXT NOT NULL,
+  color      TEXT NOT NULL,
+  title      TEXT NOT NULL,
+  location   TEXT,
+  start_date DATE NOT NULL,
+  end_date   DATE NOT NULL,
+  start_time TEXT,          -- HH:MM in APP_TIME_ZONE; NULL for all-day events
+  end_time   TEXT
+);
+CREATE INDEX IF NOT EXISTS external_events_dates_idx ON external_events (start_date, end_date);
+
+-- ---------- Weekly themes ----------
+CREATE TABLE IF NOT EXISTS weekly_themes (
+  week_start DATE PRIMARY KEY,   -- the Monday of the week
+  theme      TEXT NOT NULL,
+  focus      TEXT,
+  area_id    INTEGER REFERENCES life_areas(id) ON DELETE SET NULL
+);
+
+INSERT INTO settings (key, value) VALUES ('morning_time', '07:00') ON CONFLICT (key) DO NOTHING;
