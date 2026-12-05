@@ -45,16 +45,18 @@ export async function Shell({ children }: { children: React.ReactNode }) {
       <style id="appearance" dangerouslySetInnerHTML={{ __html: appearanceCss(look) }} />
       <script dangerouslySetInnerHTML={{ __html: darkModeScript(look.dark ?? "off") }} />
       {/* Banner */}
-      <div className="banner relative h-28 overflow-hidden sm:h-36">
-        {settings.banner ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={settings.banner} alt="" className="absolute inset-0 h-full w-full object-cover" />
-        ) : (
-          <DefaultBannerArt />
-        )}
-        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-[var(--bg)]/60" />
+      <div className="relative h-28 overflow-hidden sm:h-36">
+        <div className="banner absolute inset-0">
+          {settings.banner ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={settings.banner} alt="" className="absolute inset-0 h-full w-full object-cover" />
+          ) : (
+            <DefaultBannerArt />
+          )}
+          <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-[var(--bg)]/60" />
+        </div>
         {settings.quote && (
-          <p className="absolute right-6 top-5 hidden max-w-[220px] text-right font-serif text-[15px] italic leading-snug text-stone-700 sm:block">
+          <p className="banner-quote absolute right-6 top-5 hidden max-w-[220px] text-right font-serif text-[15px] italic leading-snug text-stone-700 sm:block">
             {settings.quote}
           </p>
         )}
@@ -76,10 +78,25 @@ export async function Shell({ children }: { children: React.ReactNode }) {
           )}
         </div>
 
-        <div className="mt-4 lg:hidden"><Nav compact /></div>
+        <div className="mt-4 space-y-2 lg:hidden">
+          <Nav compact />
+          {/* Quick Add on phones and tablets: a scrollable row right under the menu */}
+          <div className="scroll-fade -mx-4 flex gap-1 overflow-x-auto px-4 pb-1 pr-10" role="group" aria-label="Quick Add">
+            {QUICK_ADD.map((q) => (
+              <Modal
+                key={q.form}
+                title={q.label}
+                triggerClassName="flex shrink-0 items-center gap-1 rounded-full border border-dashed border-stone-300 px-3 py-1.5 text-xs text-stone-600 hover:bg-stone-50"
+                trigger={<><Plus className="h-3.5 w-3.5" /> {q.label.replace(/^Add (to )?/, "")}</>}
+              >
+                {forms[q.form]}
+              </Modal>
+            ))}
+          </div>
+        </div>
 
         <div className="mt-6 grid gap-4 lg:grid-cols-[200px_minmax(0,1fr)]">
-          <aside className="order-last space-y-4 lg:order-none">
+          <aside className="hidden space-y-4 lg:block">
             <div className="hidden lg:block"><Nav /></div>
 
             {settings.motto && (
@@ -89,7 +106,7 @@ export async function Shell({ children }: { children: React.ReactNode }) {
               </div>
             )}
 
-            <div className="card p-3">
+            <div className="card hidden p-3 lg:block">
               <h2 className="mb-2 flex items-center gap-2 px-1 text-[13px] font-semibold text-stone-800">
                 <CalendarPlus className="h-4 w-4" strokeWidth={1.8} /> Quick Add
               </h2>
@@ -107,7 +124,7 @@ export async function Shell({ children }: { children: React.ReactNode }) {
               </div>
             </div>
 
-            <div className="card p-3">
+            <div className="card hidden p-3 lg:block">
               <h2 className="mb-2 px-1 text-[13px] font-semibold text-stone-800">Life Areas</h2>
               <ul className="space-y-1.5 px-1">
                 {areas.map((a) => (
