@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { syncAppleCalendar } from "@/lib/applecal";
 import { sendMorning } from "@/lib/morning";
+import { isSunday, sendWeeklyReview } from "@/lib/review";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -19,5 +20,10 @@ export async function GET(req: NextRequest) {
 
   const sync = await syncAppleCalendar();
   const push = await sendMorning();
-  return NextResponse.json({ calendar: sync.ok ? "synced" : sync.error === "Not set up" ? "not set up" : "error", notification: push.ok ? "ok" : "error" });
+  const review = isSunday() ? await sendWeeklyReview() : null;
+  return NextResponse.json({
+    calendar: sync.ok ? "synced" : sync.error === "Not set up" ? "not set up" : "error",
+    notification: push.ok ? "ok" : "error",
+    ...(review ? { review: review.ok ? "ok" : "error" } : {}),
+  });
 }

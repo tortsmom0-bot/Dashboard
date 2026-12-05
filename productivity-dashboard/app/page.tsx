@@ -3,9 +3,11 @@ import { Calendar, Goals, HabitTracker } from "@/components/dash/Middle";
 import { Finance, Food, NotesResources, WorkBusiness } from "@/components/dash/Bottom";
 import { LifeAreas, Progress, TodaysPlan, WeeklyOverview } from "@/components/dash/Overview";
 import { WeeklyTheme } from "@/components/dash/Theme";
+import { CheckIn, Journal } from "@/components/dash/Wellbeing";
+import { MealPrepShopping } from "@/components/dash/MealPrep";
 import { syncIfStale } from "@/lib/applecal";
 import {
-  getAreaActivity, getAreas, getEvents, getExternalEvents, getThemes, getFinance, getGoals, getHabits, getMeals, getNotes, getPlan, getTasks,
+  getAreaActivity, getAreas, getBudgets, getDailyLogs, getEvents, getJournal, getMealPrep, getSetting, getShopping, getExternalEvents, getThemes, getFinance, getGoals, getHabits, getMeals, getNotes, getPlan, getTasks,
 } from "@/lib/data";
 import { addDays, daysInMonth, monthStart, todayISO, weekDays } from "@/lib/dates";
 
@@ -31,6 +33,10 @@ export default async function Home({ searchParams }: { searchParams: { m?: strin
     getExternalEvents(calFrom < today ? calFrom : today, addDays(calTo, 7) > today ? addDays(calTo, 7) : today),
     getThemes([week[0], nextMonday]),
   ]);
+  const last7 = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
+  const [logs, waterGoal, journal, budgets, prep, shopping] = await Promise.all([
+    getDailyLogs(last7), getSetting("water_goal", "8"), getJournal(4), getBudgets(), getMealPrep(today, addDays(today, 6)), getShopping(),
+  ]);
   const appleToday = apple.filter((e) => e.start_date <= today && e.end_date >= today);
 
   return (
@@ -41,23 +47,30 @@ export default async function Home({ searchParams }: { searchParams: { m?: strin
 
       <div className="grid gap-4 xl:grid-cols-3 [&>*]:min-w-0">
         <TodaysPlan items={plan} areas={areas} today={today} apple={appleToday} />
+        <CheckIn logs={logs} today={today} waterGoal={Number(waterGoal) || 8} />
+        <Journal today={today} entries={journal} />
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-3 [&>*]:min-w-0">
         <WeeklyOverview areas={areas} activity={activity} week={week} today={today} />
         <Progress areas={areas} activity={activity} monthDays={monthDays} />
+        <HabitTracker habits={habits} areas={areas} week={week} today={today} />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-3 [&>*]:min-w-0">
-        <HabitTracker habits={habits} areas={areas} week={week} today={today} />
         <Calendar month={month} events={events} tasks={tasks} areas={areas} today={today} apple={apple} />
         <Goals goals={goals} areas={areas} />
+        <Food meals={meals} today={today} />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-3 [&>*]:min-w-0">
-        <Food meals={meals} today={today} />
-        <Finance f={finance} />
-        <div className="space-y-4">
-          <WorkBusiness tasks={tasks} today={today} />
-          <NotesResources notes={notes} />
-        </div>
+        <Finance f={finance} budgets={budgets} />
+        <div className="xl:col-span-2"><MealPrepShopping prep={prep} items={shopping} today={today} /></div>
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-2 [&>*]:min-w-0">
+        <WorkBusiness tasks={tasks} today={today} />
+        <NotesResources notes={notes} />
       </div>
     </div>
     </Shell>

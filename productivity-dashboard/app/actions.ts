@@ -128,7 +128,10 @@ export async function addGoal(fd: FormData) {
   refresh();
 }
 export async function toggleGoal(fd: FormData) {
-  await query(`UPDATE goals SET done = NOT done WHERE id = $1`, [id(fd)]);
+  await query(
+    `UPDATE goals SET done = NOT done, completed_at = CASE WHEN done THEN NULL ELSE now() END WHERE id = $1`,
+    [id(fd)],
+  );
   refresh();
 }
 export async function deleteGoal(fd: FormData) {
@@ -299,8 +302,9 @@ export async function saveAppearance(fd: FormData) {
   const bg = HEX.test(str(fd, "bg_color")) && str(fd, "bg_color").toLowerCase() !== preset.bg ? str(fd, "bg_color") : "";
   const accent = HEX.test(str(fd, "accent_color")) && str(fd, "accent_color").toLowerCase() !== preset.accent ? str(fd, "accent_color") : "";
   const font = FONTS.some((f) => f.key === str(fd, "font")) ? str(fd, "font") : "classic";
+  const dark = ["off", "on", "auto", "evening"].includes(str(fd, "dark_mode")) ? str(fd, "dark_mode") : "off";
   const fade = String(Math.min(90, Math.max(0, Math.round(Number(str(fd, "bg_fade")) || 0))));
-  for (const [key, value] of [["theme", theme], ["pattern", pattern], ["bg_color", bg], ["accent_color", accent], ["font", font], ["bg_fade", fade]]) {
+  for (const [key, value] of [["theme", theme], ["pattern", pattern], ["bg_color", bg], ["accent_color", accent], ["font", font], ["bg_fade", fade], ["dark_mode", dark]]) {
     await query(
       `INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
       [key, value],
@@ -338,4 +342,153 @@ export async function removeImage(fd: FormData) {
   await query(`DELETE FROM images WHERE key = $1`, [key]);
   await query(`UPDATE settings SET value = '' WHERE key = $1`, [IMAGE_KEYS[key]]);
   refresh();
+}
+
+// ---------- Daily check-in ----------
+export async function setMood(fd: FormData) {
+  const mood = Number(fd.get("mood"));
+  if (![1, 2, 3, 4, 5].includes(mood)) return;
+  const day = date(fd, "day");
+  if (!day || day > todayISO()) return;
+  // Tapping the selected mood again clears it.
+  await query(
+    `INSERT INTO daily_log (day, mood) VALUES ($1, $2)
+     ON CONFLICT (day) DO UPDATE SET mood = CASE WHEN daily_log.mood = EXCLUDED.mood THEN NULL ELSE EXCLUDED.mood END`,
+    [day, mood],
+  );
+  refresh();
+}
+export async function changeWater(fd: FormData) {
+  const delta = Number(fd.get("delta")) === -1 ? -1 : 1;
+  const day = date(fd, "day");
+  if (!day || day > todayISO()) return;
+  await query(
+    `INSERT INTO daily_log (day, water) VALUES ($1, GREATEST(0, $2))
+     ON CONFLICT (day) DO UPDATE SET water = LEAST(40, GREATEST(0, daily_log.water + $2))`,
+    [day, delta],
+  );
+  refresh();
+}
+export async function saveWaterGoal(fd: FormData) {
+  const n = Math.round(Number(fd.get("water_goal")));
+  if (!(n >= 1 && n <= 30)) return;
+  await query(
+    `INSERT INTO settings (key, value) VALUES ('water_goal', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+    [String(n)],
+  );
+  refresh();
+}
+
+// ---------- Journal ----------
+export async function saveJournal(fd: FormData) {
+  const day = date(fd, "day");
+  if (!day || day > todayISO()) return;
+  const body = str(fd, "body", 20000);
+  if (!body) {
+    await query(`DELETE FROM journal WHERE day = $1`, [day]);
+  } else {
+    await query(
+      `INSERT INTO journal (day, prompt, body, updated_at) VALUES ($1, $2, $3, now())
+       ON CONFLICT (day) DO UPDATE SET body = EXCLUDED.body, prompt = EXCLUDED.prompt, updated_at = now()`,
+      [day, str(fd, "prompt", 300) || "Journal", body],
+    );
+  }
+  refresh();
+}
+
+// ---------- Budgets ----------
+export async function saveBudget(fd: FormData) {
+  const category = str(fd, "category", 60);
+  const amount = Number(str(fd, "limit").replace(/[$,]/g, ""));
+  if (!category || !(amount > 0) || amount > 1e9) return;
+  // One budget per category, whatever the capitalisation.
+  await query(`DELETE FROM budgets WHERE lower(category) = lower($1)`, [category]);
+  await query(`INSERT INTO budgets (category, monthly_limit) VALUES ($1, $2)`, [category, amount.toFixed(2)]);
+  refresh();
+}
+export async function deleteBudget(fd: FormData) {
+  await query(`DELETE FROM budgets WHERE category = $1`, [str(fd, "category", 60)]);
+  refresh();
+}
+
+// ---------- Meal prep + shopping ----------
+const SLOTS = ["breakfast", "lunch", "dinner", "snack"];
+
+export async function addMealPrep(fd: FormData) {
+  const meal = str(fd, "meal", 100);
+  const slot = SLOTS.includes(str(fd, "slot")) ? str(fd, "slot") : "dinner";
+  if (!meal) return;
+  const ingredients = str(fd, "ingredients", 1000);
+  await query(`INSERT INTO meal_prep (day, slot, meal, ingredients) VALUES ($1, $2, $3, NULLIF($4, ''))`, [
+    date(fd, "day"), slot, meal, ingredients,
+  ]);
+  if (fd.get("to_shopping") === "on" && ingredients) await pushIngredients(ingredients, meal);
+  refresh();
+}
+export async function deleteMealPrep(fd: FormData) {
+  await query(`DELETE FROM meal_prep WHERE id = $1`, [id(fd)]);
+  refresh();
+}
+/** Mark a planned meal as eaten and write it into Food & Nutrition for that day. */
+export async function eatMealPrep(fd: FormData) {
+  const rows = await query<{ day: string; slot: string; meal: string; eaten: boolean }>(
+    `UPDATE meal_prep SET eaten = NOT eaten WHERE id = $1 RETURNING to_char(day, 'YYYY-MM-DD') AS day, slot, meal, eaten`,
+    [id(fd)],
+  );
+  const r = rows[0];
+  if (r?.eaten && ["breakfast", "lunch", "dinner"].includes(r.slot)) {
+    await query(
+      `INSERT INTO meals (day, ${r.slot}) VALUES ($1, $2) ON CONFLICT (day) DO UPDATE SET ${r.slot} = EXCLUDED.${r.slot}`,
+      [r.day, r.meal],
+    );
+  }
+  refresh();
+}
+async function pushIngredients(text: string, source: string | null) {
+  const items = text.split(/[\n,;]+/).map((x) => x.trim().slice(0, 100)).filter(Boolean).slice(0, 50);
+  for (const name of items) {
+    // Skip items already on the list and not yet bought.
+    await query(
+      `INSERT INTO shopping_items (name, source) SELECT $1, $2
+        WHERE NOT EXISTS (SELECT 1 FROM shopping_items WHERE NOT done AND lower(name) = lower($1))`,
+      [name, source],
+    );
+  }
+}
+export async function mealToShopping(fd: FormData) {
+  const rows = await query<{ meal: string; ingredients: string | null }>(`SELECT meal, ingredients FROM meal_prep WHERE id = $1`, [id(fd)]);
+  if (rows[0]?.ingredients) await pushIngredients(rows[0].ingredients, rows[0].meal);
+  refresh();
+}
+export async function addShoppingItem(fd: FormData) {
+  const text = str(fd, "name", 1000);
+  if (text) await pushIngredients(text, null);
+  refresh();
+}
+export async function toggleShoppingItem(fd: FormData) {
+  await query(`UPDATE shopping_items SET done = NOT done WHERE id = $1`, [id(fd)]);
+  refresh();
+}
+export async function deleteShoppingItem(fd: FormData) {
+  await query(`DELETE FROM shopping_items WHERE id = $1`, [id(fd)]);
+  refresh();
+}
+export async function clearBoughtItems() {
+  await query(`DELETE FROM shopping_items WHERE done`);
+  refresh();
+}
+
+// ---------- Weekly review notification ----------
+export async function saveReviewSettings(fd: FormData) {
+  const enabled = fd.get("review_enabled") === "on" ? "on" : "off";
+  const t = time(fd, "review_time") ?? "18:00";
+  for (const [k, v] of [["review_enabled", enabled], ["review_time", t]]) {
+    await query(`INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [k, v]);
+  }
+  refresh();
+}
+export async function sendTestReview(): Promise<string> {
+  const { sendWeeklyReview } = await import("@/lib/review");
+  const r = await sendWeeklyReview({ test: true });
+  return r.ok ? r.message : `Couldn't send: ${r.message}`;
 }

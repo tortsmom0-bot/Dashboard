@@ -1,6 +1,6 @@
 import { Shell } from "@/components/Shell";
 import { Bell, Palette, RefreshCw, Settings as SettingsIcon, Grid2x2 } from "lucide-react";
-import { addArea, saveMorningTime, saveSettings, sendTestNotification, syncCalendarNow, toggleArchiveArea, updateArea } from "@/app/actions";
+import { addArea, saveMorningTime, saveReviewSettings, saveSettings, sendTestNotification, sendTestReview, syncCalendarNow, toggleArchiveArea, updateArea } from "@/app/actions";
 import { StatusAction } from "@/components/StatusAction";
 import { AppearanceForm } from "@/components/AppearanceForm";
 import { ImageUpload } from "@/components/ImageUpload";
@@ -11,7 +11,7 @@ import { ntfyServer, ntfyTopic } from "@/lib/morning";
 import { ResettingForm } from "@/components/ResettingForm";
 import { SubmitButton } from "@/components/SubmitButton";
 import { AreaBadgeIcon, Card } from "@/components/ui";
-import { getAreas, getSettings } from "@/lib/data";
+import { getAreas, getSetting, getSettings } from "@/lib/data";
 import { AREA_COLORS, AREA_ICONS } from "@/lib/icons";
 
 export const dynamic = "force-dynamic";
@@ -25,9 +25,10 @@ function IconSelect({ defaultValue }: { defaultValue?: string }) {
 }
 
 export default async function SettingsPage() {
-  const [s, areas, sync, timeRow] = await Promise.all([
+  const [s, areas, sync, timeRow, reviewOn, reviewTime] = await Promise.all([
     getSettings(), getAreas(true), getSyncStatus(),
     query<{ value: string }>(`SELECT value FROM settings WHERE key = 'morning_time'`),
+    getSetting("review_enabled", "on"), getSetting("review_time", "18:00"),
   ]);
   const morningTime = timeRow[0]?.value || "07:00";
   const configured = appleCalendarConfigured();
@@ -96,6 +97,20 @@ export default async function SettingsPage() {
           Includes this week&apos;s theme, today&apos;s events, your plan, tasks due or overdue, and habits. Vercel&apos;s free plan runs the daily job
           once a day between 9:00 and 10:00 UTC; if your chosen time is earlier than that, the message arrives when the job runs.
         </p>
+
+        <div className="mt-4 border-t border-stone-100 pt-4">
+          <h3 className="text-[13px] font-semibold text-stone-800">Sunday weekly review</h3>
+          <p className="mt-1 text-[12px] text-stone-500">Every Sunday, a summary of your habits, finished tasks, spending and focus time arrives on the same ntfy topic.</p>
+          <form action={saveReviewSettings} className="mt-2 flex flex-wrap items-center gap-3">
+            <label className="flex items-center gap-2 text-[12.5px] text-stone-700">
+              <input type="checkbox" name="review_enabled" defaultChecked={reviewOn !== "off"} className="h-4 w-4 accent-[var(--accent-strong)]" />
+              Send it
+            </label>
+            <input name="review_time" type="time" defaultValue={reviewTime} className="input w-auto" aria-label="Weekly review time" required />
+            <SubmitButton className="btn-ghost border border-stone-200">Save</SubmitButton>
+          </form>
+          <div className="mt-3"><StatusAction action={sendTestReview} label="Send test weekly review" pendingLabel="Sending…" /></div>
+        </div>
       </Card>
 
       <Card title="Page" icon={SettingsIcon}>

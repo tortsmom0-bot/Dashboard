@@ -180,3 +180,62 @@ export async function getThemes(mondays: string[]): Promise<Map<string, WeekThem
   );
   return new Map(rows.map((r) => [r.week_start, r]));
 }
+
+// ---------- Check-in, journal, budgets, meal prep, shopping ----------
+export type DayLog = { day: string; mood: number | null; water: number };
+
+export async function getDailyLogs(days: string[]): Promise<DayLog[]> {
+  const rows = await query<DayLog>(
+    `SELECT ${D("day")}, mood, water FROM daily_log WHERE day BETWEEN $1::date AND $2::date`,
+    [days[0], days[days.length - 1]],
+  );
+  const map = new Map(rows.map((r) => [r.day, r]));
+  return days.map((day) => map.get(day) ?? { day, mood: null, water: 0 });
+}
+
+export async function getSetting(key: string, fallback: string): Promise<string> {
+  const rows = await query<{ value: string }>(`SELECT value FROM settings WHERE key = $1`, [key]);
+  return rows[0]?.value || fallback;
+}
+
+export type JournalEntry = { day: string; prompt: string; body: string };
+
+export async function getJournal(limit = 6, search = ""): Promise<JournalEntry[]> {
+  return search
+    ? query<JournalEntry>(
+        `SELECT ${D("day")}, prompt, body FROM journal WHERE body ILIKE $2 OR prompt ILIKE $2 ORDER BY day DESC LIMIT $1`,
+        [limit, `%${search.replace(/[%_\\]/g, (c) => `\\${c}`)}%`],
+      )
+    : query<JournalEntry>(`SELECT ${D("day")}, prompt, body FROM journal ORDER BY day DESC LIMIT $1`, [limit]);
+}
+
+export type Budget = { category: string; limit: number; spent: number };
+
+export async function getBudgets(month = todayISO().slice(0, 7)): Promise<Budget[]> {
+  const rows = await query<{ category: string; monthly_limit: string; spent: string }>(
+    `SELECT b.category, b.monthly_limit,
+            COALESCE((SELECT SUM(t.amount) FROM transactions t
+                       WHERE t.kind = 'expense' AND lower(t.category) = lower(b.category)
+                         AND t.day >= $1::date AND t.day < ($1::date + interval '1 month')), 0) AS spent
+       FROM budgets b ORDER BY b.category`,
+    [`${month}-01`],
+  );
+  return rows.map((r) => ({ category: r.category, limit: Number(r.monthly_limit), spent: Number(r.spent) }));
+}
+
+export type MealPrep = { id: number; day: string; slot: "breakfast" | "lunch" | "dinner" | "snack"; meal: string; ingredients: string | null; eaten: boolean };
+
+export async function getMealPrep(from: string, to: string): Promise<MealPrep[]> {
+  return query<MealPrep>(
+    `SELECT id, ${D("day")}, slot, meal, ingredients, eaten FROM meal_prep
+      WHERE day BETWEEN $1::date AND $2::date
+      ORDER BY day, array_position(ARRAY['breakfast','lunch','dinner','snack'], slot), id`,
+    [from, to],
+  );
+}
+
+export type ShoppingItem = { id: number; name: string; source: string | null; done: boolean };
+
+export async function getShopping(): Promise<ShoppingItem[]> {
+  return query<ShoppingItem>(`SELECT id, name, source, done FROM shopping_items ORDER BY done, created_at, id`);
+}

@@ -14,6 +14,11 @@ export function AppearanceForm({ theme, current }: { theme: string; current: App
   const [pattern, setPattern] = useState(current.pattern);
   const [font, setFont] = useState(current.font);
   const [fade, setFade] = useState(current.fade);
+  const [dark, setDark] = useState(current.dark ?? "off");
+
+  useEffect(() => {
+    (window as unknown as { __applyDark?: (m: string) => void }).__applyDark?.(dark);
+  }, [dark]);
 
   useEffect(() => {
     const el = document.getElementById("appearance");
@@ -75,6 +80,18 @@ export function AppearanceForm({ theme, current }: { theme: string; current: App
               <span className="block text-xl leading-tight text-stone-800" style={{ fontFamily: `var(${f.heading})`, fontWeight: f.weight }}>Aa</span>
               <span className="mt-0.5 block text-[11.5px] text-stone-500" style={{ fontFamily: `var(${f.body})` }}>{f.name}</span>
             </button>
+          ))}
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend className="mb-2 text-xs text-stone-500">Dark mode</legend>
+        <div className="flex flex-wrap gap-2">
+          {([["off", "Off"], ["on", "On"], ["auto", "Match my device"], ["evening", "Evenings (7 PM – 7 AM)"]] as const).map(([k, label]) => (
+            <label key={k} className={`cursor-pointer rounded-lg border px-3 py-1.5 text-[12.5px] ${dark === k ? "border-stone-800 text-stone-900" : "border-stone-200 text-stone-600 hover:border-stone-400"}`}>
+              <input type="radio" name="dark_mode" value={k} checked={dark === k} onChange={() => setDark(k)} className="sr-only" />
+              {label}
+            </label>
           ))}
         </div>
       </fieldset>

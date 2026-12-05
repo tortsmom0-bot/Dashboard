@@ -4,10 +4,12 @@ import {
   AddEventForm, AddGoalForm, AddHabitForm, AddNoteForm, AddPlanForm, AddTaskForm, AddTransactionForm,
 } from "@/components/forms";
 import { Modal } from "@/components/Modal";
+import { AddMealPrepForm, AddShoppingForm } from "@/components/dash/MealPrep";
+import { todayISO } from "@/lib/dates";
 import { Nav } from "@/components/Nav";
 import { authEnabled } from "@/lib/auth";
 import { getAreas, getSettings } from "@/lib/data";
-import { appearanceCss, resolveAppearance } from "@/lib/appearance";
+import { appearanceCss, darkModeScript, resolveAppearance } from "@/lib/appearance";
 import { logout } from "@/app/login/actions";
 
 const QUICK_ADD = [
@@ -18,11 +20,14 @@ const QUICK_ADD = [
   { label: "Add Event", form: "event" },
   { label: "Add Expense", form: "expense" },
   { label: "Add Note", form: "note" },
+  { label: "Plan a Meal", form: "meal" },
+  { label: "Add to Shopping List", form: "shopping" },
 ] as const;
 
 /** Page frame: banner, title, sidebar (nav, motto, Quick Add, legend). */
 export async function Shell({ children }: { children: React.ReactNode }) {
   const [settings, areas] = await Promise.all([getSettings(), getAreas()]);
+  const look = resolveAppearance(settings as unknown as Record<string, string>);
   const forms = {
     task: <AddTaskForm />,
     habit: <AddHabitForm areas={areas} />,
@@ -31,13 +36,16 @@ export async function Shell({ children }: { children: React.ReactNode }) {
     event: <AddEventForm areas={areas} />,
     expense: <AddTransactionForm kind="expense" />,
     note: <AddNoteForm />,
+    meal: <AddMealPrepForm today={todayISO()} />,
+    shopping: <AddShoppingForm />,
   };
 
   return (
     <div className="min-h-screen">
-      <style id="appearance" dangerouslySetInnerHTML={{ __html: appearanceCss(resolveAppearance(settings as unknown as Record<string, string>)) }} />
+      <style id="appearance" dangerouslySetInnerHTML={{ __html: appearanceCss(look) }} />
+      <script dangerouslySetInnerHTML={{ __html: darkModeScript(look.dark ?? "off") }} />
       {/* Banner */}
-      <div className="relative h-28 overflow-hidden sm:h-36">
+      <div className="banner relative h-28 overflow-hidden sm:h-36">
         {settings.banner ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={settings.banner} alt="" className="absolute inset-0 h-full w-full object-cover" />

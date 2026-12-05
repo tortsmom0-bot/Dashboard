@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  BookMarked, CalendarDays, CalendarCheck, Grid2x2, Home, ListChecks, Settings, Target, Timer, Wallet,
+  BarChart3, BookHeart, BookMarked, CalendarDays, CalendarCheck, Grid2x2, Home, ListChecks, Settings, Target, Timer, Wallet,
 } from "lucide-react";
 
 const ITEMS = [
@@ -15,6 +15,8 @@ const ITEMS = [
   { href: "/#calendar", label: "Calendar", icon: CalendarDays },
   { href: "/#finance", label: "Finance", icon: Wallet },
   { href: "/#notes", label: "Notes & Resources", icon: BookMarked },
+  { href: "/journal", label: "Journal", icon: BookHeart },
+  { href: "/review", label: "Weekly Review", icon: BarChart3 },
   { href: "/focus", label: "Focus Timer", icon: Timer },
   { href: "/settings", label: "Settings", icon: Settings },
 ];

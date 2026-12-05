@@ -1,5 +1,8 @@
 import { ArrowDown, ArrowUp, Briefcase, Library, Link2, Pin, Utensils, Wallet } from "lucide-react";
-import { clearMeal, deleteNote, deleteTask, deleteTransaction, toggleTask, togglePinNote } from "@/app/actions";
+import { clearMeal, deleteBudget, deleteNote, deleteTask, deleteTransaction, saveBudget, toggleTask, togglePinNote } from "@/app/actions";
+import type { Budget } from "@/lib/data";
+import { ResettingForm } from "../ResettingForm";
+import { SubmitButton } from "../SubmitButton";
 import type { Meal, Note, Task, Txn } from "@/lib/data";
 import { fmt } from "@/lib/dates";
 import { AddNoteForm, AddTaskForm, AddTransactionForm, MealForm } from "../forms";
@@ -9,7 +12,7 @@ export function Food({ meals, today }: { meals: Meal[]; today: string }) {
   const logged = meals.filter((m) => m.calories);
   const avg = logged.length ? Math.round(logged.reduce((s, m) => s + (m.calories ?? 0), 0) / logged.length) : null;
   return (
-    <Card title="Food & Nutrition" icon={Utensils} right={<Pill>This week</Pill>}>
+    <Card id="food" title="Food & Nutrition" icon={Utensils} right={<Pill>This week</Pill>}>
       <div className="overflow-x-auto">
         <table className="w-full text-[12px]">
           <thead>
@@ -62,7 +65,7 @@ function Change({ cur, prev, goodWhenUp = true }: { cur: number; prev: number; g
   );
 }
 
-export function Finance({ f }: { f: Awaited<ReturnType<typeof import("@/lib/data").getFinance>> }) {
+export function Finance({ f, budgets }: { f: Awaited<ReturnType<typeof import("@/lib/data").getFinance>>; budgets: Budget[] }) {
   return (
     <Card id="finance" title="Finance" icon={Wallet} right={<Pill>This month</Pill>}>
       <div className="grid grid-cols-3 gap-2">
@@ -78,6 +81,39 @@ export function Finance({ f }: { f: Awaited<ReturnType<typeof import("@/lib/data
           </div>
         ))}
       </div>
+      <h3 className="mb-1.5 mt-4 text-[12px] font-semibold text-stone-700">Budgets <span className="font-normal text-stone-400">· this month</span></h3>
+      {budgets.length === 0 && <p className="text-[11.5px] text-stone-400">Set a monthly limit for a category, like Food or Shopping.</p>}
+      <ul className="space-y-2">
+        {budgets.map((b) => {
+          const pct = Math.min(100, (b.spent / b.limit) * 100);
+          const over = b.spent > b.limit;
+          const near = !over && b.spent >= b.limit * 0.8;
+          return (
+            <li key={b.category} className="group/row">
+              <div className="flex items-center justify-between gap-2 text-[11.5px]">
+                <span className="truncate text-stone-600">{b.category}</span>
+                <span className="flex items-center gap-1 tabular-nums">
+                  <span className={over ? "font-semibold text-red-600" : near ? "text-amber-700" : "text-stone-500"}>
+                    {money(b.spent)} / {money(b.limit)}{over ? ` · ${money(b.spent - b.limit)} over` : ""}
+                  </span>
+                  <ActionButton action={deleteBudget} fields={{ category: b.category }} title={`Remove the ${b.category} budget`} className="row-action">×</ActionButton>
+                </span>
+              </div>
+              <div className="mt-1 h-2 overflow-hidden rounded-full bg-stone-100" role="progressbar" aria-label={`${b.category} budget`} aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
+                <div className={`h-full rounded-full ${over ? "bg-red-500" : near ? "bg-amber-500" : "bg-[var(--accent)]"}`} style={{ width: `${pct}%` }} />
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <AddDisclosure label="Set a budget">
+        <ResettingForm action={saveBudget} className="flex flex-wrap gap-2">
+          <input name="category" list="txn-categories" placeholder="Category" className="input min-w-[110px] flex-1" required maxLength={60} />
+          <input name="limit" inputMode="decimal" placeholder="Monthly limit ($)" className="input w-36" required pattern="\$?[0-9,]+(\.[0-9]{1,2})?" />
+          <SubmitButton>Save</SubmitButton>
+        </ResettingForm>
+      </AddDisclosure>
+
       <h3 className="mb-1 mt-4 text-[12px] font-semibold text-stone-700">Recent Transactions</h3>
       {f.recent.length === 0 ? (
         <p className="text-[11.5px] text-stone-400">No transactions yet.</p>

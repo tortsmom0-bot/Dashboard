@@ -10,7 +10,7 @@ A personal planner and tracker built with **Next.js 14 (App Router)**, **Neon Po
 - **Calendar**: month view of events, plus tasks on their due dates.
 - **Goals**: short, medium and long term.
 - **Food & Nutrition**: breakfast, lunch, dinner and calories for each day of the week.
-- **Finance**: income, expenses and savings this month compared with last month, plus recent transactions.
+- **Finance**: income, expenses and savings this month compared with last month, recent transactions, and **monthly budgets** per category with progress bars (amber near the limit, red when over).
 - **Work & Business**: work tasks and a research/knowledge list.
 - **Notes & Resources**: notes and quick links.
 - **Quick Add** in the sidebar, the **Focus Timer** page (pomodoro plus a minutes chart), and **Settings**, where you edit the title, quote, banner image and life areas (rename, recolor, change the icon, add, hide).
@@ -18,6 +18,11 @@ A personal planner and tracker built with **Next.js 14 (App Router)**, **Neon Po
 - **Apple Calendar** (read-only): your iCloud events show in Today's Plan and the Calendar.
 - **Morning notification**: a daily push through the free [ntfy](https://ntfy.sh) app with this week's theme, today's events, your plan, tasks due or overdue, and habits.
 - **Appearance** (Settings): color themes, custom background and accent colors, background patterns, font styles (classic, clean, soft, bubbly, groovy, retro), and your own background and banner photos. Photos are resized in the browser and stored in the database.
+- **Daily Check-in**: tap a mood (five faces) and count glasses of water against a goal you set; the last 7 days are shown.
+- **Journal**: one rotating prompt a day, the last few entries on the home page, and a **Journal** page with search and editing of past days.
+- **Meal Prep & Shopping**: plan meals for the next week, send their ingredients to a shopping list, tick items off, and tap "Ate this" to log a meal in Food & Nutrition.
+- **Weekly Review** page: habits, tasks done, spending, focus time, mood, water and journal for any week. It also arrives as a Sunday push notification (time set in Settings).
+- **Dark mode** (Settings → Appearance): off, on, match your device, or evenings only (7 PM to 7 AM).
 - **Password lock**: one password for the whole dashboard (`DASHBOARD_PASSWORD`).
 
 ## Deploy to Vercel + Neon

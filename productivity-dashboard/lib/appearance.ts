@@ -31,7 +31,8 @@ export const FONTS = [
 const HEX = /^#[0-9a-f]{6}$/i;
 const IMAGE = /^\/api\/image\/(background|banner)\?v=\d+$/;
 
-export type Appearance = { bg: string; accent: string; pattern: string; font: string; bgImage: string; fade: number };
+export type DarkMode = "off" | "on" | "auto" | "evening";
+export type Appearance = { bg: string; accent: string; pattern: string; font: string; bgImage: string; fade: number; dark?: DarkMode };
 
 export function resolveAppearance(s: Record<string, string | undefined>): Appearance {
   const preset = PRESETS.find((p) => p.key === s.theme) ?? PRESETS[0];
@@ -42,6 +43,7 @@ export function resolveAppearance(s: Record<string, string | undefined>): Appear
     font: FONTS.some((f) => f.key === s.font) ? s.font! : "classic",
     bgImage: IMAGE.test(s.bg_image ?? "") ? s.bg_image! : "",
     fade: Math.min(90, Math.max(0, Number(s.bg_fade ?? 40) || 0)),
+    dark: (["off", "on", "auto", "evening"].includes(s.dark_mode ?? "") ? s.dark_mode : "off") as DarkMode,
   };
 }
 
@@ -63,4 +65,16 @@ export function appearanceCss(a: Appearance): string {
     `--bg-image:${a.bgImage ? `url("${a.bgImage}")` : "none"};--bg-fade:${a.fade}%;` +
     `--font-heading:var(${f.heading});--font-body:var(${f.body});--heading-weight:${f.weight};` +
     `--font-card:${f.cardTitles ? `var(${f.heading})` : `var(${f.body})`};--card-weight:${f.cardTitles ? f.weight : 600};}`;
+}
+
+/**
+ * Inline script (runs before the page paints) that sets data-dark on <html>.
+ * "evening" uses the viewer's own clock: dark from 7 PM to 7 AM. Re-checks every few minutes.
+ */
+export function darkModeScript(mode: DarkMode): string {
+  return `(function(){var m=${JSON.stringify(mode)};function a(){var h=new Date().getHours();` +
+    `var d=m==="on"||(m==="evening"&&(h>=19||h<7))||(m==="auto"&&window.matchMedia("(prefers-color-scheme: dark)").matches);` +
+    `document.documentElement.toggleAttribute("data-dark",d);}window.__applyDark=function(x){m=x;a();};a();` +
+    `if(!window.__darkTimer){window.__darkTimer=setInterval(a,300000);` +
+    `window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change",a);}})();`;
 }

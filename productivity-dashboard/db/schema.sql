@@ -170,3 +170,52 @@ CREATE TABLE IF NOT EXISTS images (
   data       TEXT NOT NULL,   -- base64; images are resized in the browser before upload
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- ---------- Daily check-in (mood + water) ----------
+CREATE TABLE IF NOT EXISTS daily_log (
+  day   DATE PRIMARY KEY,
+  mood  SMALLINT CHECK (mood BETWEEN 1 AND 5),
+  water SMALLINT NOT NULL DEFAULT 0 CHECK (water BETWEEN 0 AND 40)
+);
+
+-- ---------- Journal (one entry per day) ----------
+CREATE TABLE IF NOT EXISTS journal (
+  day        DATE PRIMARY KEY,
+  prompt     TEXT NOT NULL,
+  body       TEXT NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- ---------- Budgets (monthly limit per spending category) ----------
+CREATE TABLE IF NOT EXISTS budgets (
+  category      TEXT PRIMARY KEY,
+  monthly_limit NUMERIC(12, 2) NOT NULL CHECK (monthly_limit > 0)
+);
+
+-- ---------- Meal prep + shopping list ----------
+CREATE TABLE IF NOT EXISTS meal_prep (
+  id          SERIAL PRIMARY KEY,
+  day         DATE NOT NULL,
+  slot        TEXT NOT NULL CHECK (slot IN ('breakfast', 'lunch', 'dinner', 'snack')),
+  meal        TEXT NOT NULL,
+  ingredients TEXT,
+  eaten       BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS meal_prep_day_idx ON meal_prep (day);
+
+CREATE TABLE IF NOT EXISTS shopping_items (
+  id         SERIAL PRIMARY KEY,
+  name       TEXT NOT NULL,
+  source     TEXT,            -- e.g. the meal it came from
+  done       BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Goals remember when they were completed (for the weekly review).
+ALTER TABLE goals ADD COLUMN IF NOT EXISTS completed_at TIMESTAMPTZ;
+
+INSERT INTO settings (key, value) VALUES
+  ('water_goal', '8'), ('dark_mode', 'off'),
+  ('review_enabled', 'on'), ('review_time', '18:00'), ('review_sent', '')
+ON CONFLICT (key) DO NOTHING;
