@@ -1,6 +1,8 @@
 import { ArrowDown, ArrowUp, Briefcase, Library, Link2, Pin, Utensils, Wallet } from "lucide-react";
 import { clearMeal, deleteBudget, deleteNote, deleteTask, deleteTransaction, saveBudget, toggleTask, togglePinNote } from "@/app/actions";
-import type { Budget } from "@/lib/data";
+import type { Budget, Debt, PaySchedule } from "@/lib/data";
+import { Debts } from "./Debts";
+import { Paychecks } from "./Paychecks";
 import { ResettingForm } from "../ResettingForm";
 import { SubmitButton } from "../SubmitButton";
 import type { Meal, Note, Task, Txn } from "@/lib/data";
@@ -65,7 +67,7 @@ function Change({ cur, prev, goodWhenUp = true }: { cur: number; prev: number; g
   );
 }
 
-export function Finance({ f, budgets }: { f: Awaited<ReturnType<typeof import("@/lib/data").getFinance>>; budgets: Budget[] }) {
+export function Finance({ f, budgets, pay, debts }: { f: Awaited<ReturnType<typeof import("@/lib/data").getFinance>>; budgets: Budget[]; pay: PaySchedule; debts: Debt[] }) {
   return (
     <Card id="finance" title="Finance" icon={Wallet} right={<Pill>This month</Pill>}>
       <div className="grid grid-cols-3 gap-2">
@@ -113,6 +115,9 @@ export function Finance({ f, budgets }: { f: Awaited<ReturnType<typeof import("@
           <SubmitButton>Save</SubmitButton>
         </ResettingForm>
       </AddDisclosure>
+
+      <Paychecks pay={pay} />
+      <Debts debts={debts} />
 
       <h3 className="mb-1 mt-4 text-[12px] font-semibold text-stone-700">Recent Transactions</h3>
       {f.recent.length === 0 ? (

@@ -7,7 +7,7 @@ import { CheckIn, Journal } from "@/components/dash/Wellbeing";
 import { MealPrepShopping } from "@/components/dash/MealPrep";
 import { syncIfStale } from "@/lib/applecal";
 import {
-  getAreaActivity, getAreas, getBudgets, getDailyLogs, getEvents, getJournal, getMealPrep, getSetting, getShopping, getExternalEvents, getThemes, getFinance, getGoals, getHabits, getMeals, getNotes, getPlan, getTasks,
+  getAreaActivity, getAreas, getBudgets, getDailyLogs, getEvents, getJournal, getMealPrep, getSetting, getShopping, getExternalEvents, getThemes, getFinance, getPaychecks, getDebts, getGoals, getHabits, getMeals, getNotes, getPlan, getTasks,
 } from "@/lib/data";
 import { addDays, daysInMonth, monthStart, todayISO, weekDays } from "@/lib/dates";
 
@@ -34,8 +34,8 @@ export default async function Home({ searchParams }: { searchParams: { m?: strin
     getThemes([week[0], nextMonday]),
   ]);
   const last7 = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
-  const [logs, waterGoal, journal, budgets, prep, shopping] = await Promise.all([
-    getDailyLogs(last7), getSetting("water_goal", "8"), getJournal(4), getBudgets(), getMealPrep(today, addDays(today, 6)), getShopping(),
+  const [logs, waterGoal, journal, budgets, prep, shopping, pay, debts] = await Promise.all([
+    getDailyLogs(last7), getSetting("water_goal", "8"), getJournal(4), getBudgets(), getMealPrep(today, addDays(today, 6)), getShopping(), getPaychecks(4, today), getDebts(),
   ]);
   const appleToday = apple.filter((e) => e.start_date <= today && e.end_date >= today);
 
@@ -64,15 +64,13 @@ export default async function Home({ searchParams }: { searchParams: { m?: strin
       </div>
 
       <div className="grid gap-4 xl:grid-cols-3 [&>*]:min-w-0">
-        <Finance f={finance} budgets={budgets} />
-        {/* Meal prep on top, Work and Notes underneath, so this column fills the height of Finance */}
-        <div className="flex flex-col gap-4 xl:col-span-2">
-          <MealPrepShopping prep={prep} items={shopping} today={today} />
-          <div className="grid flex-1 gap-4 md:grid-cols-2 [&>*]:min-w-0">
-            <WorkBusiness tasks={tasks} today={today} />
-            <NotesResources notes={notes} />
-          </div>
-        </div>
+        <Finance f={finance} budgets={budgets} pay={pay} debts={debts} />
+        <div className="xl:col-span-2"><MealPrepShopping prep={prep} items={shopping} today={today} /></div>
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-2 [&>*]:min-w-0">
+        <WorkBusiness tasks={tasks} today={today} />
+        <NotesResources notes={notes} />
       </div>
     </div>
     </Shell>

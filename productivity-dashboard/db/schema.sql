@@ -219,3 +219,25 @@ INSERT INTO settings (key, value) VALUES
   ('water_goal', '8'), ('dark_mode', 'off'),
   ('review_enabled', 'on'), ('review_time', '18:00'), ('review_sent', '')
 ON CONFLICT (key) DO NOTHING;
+
+-- ---------- Paychecks (upcoming pay, shown in Finance) ----------
+-- pay_amount: usual take-home per check; pay_anchor: any known payday; pay_every: 'weekly' | 'biweekly'.
+INSERT INTO settings (key, value) VALUES ('pay_amount', ''), ('pay_anchor', ''), ('pay_every', 'biweekly')
+ON CONFLICT (key) DO NOTHING;
+
+-- A different amount for one payday (overtime, a bonus, a short check).
+CREATE TABLE IF NOT EXISTS paycheck_overrides (
+  day    DATE PRIMARY KEY,
+  amount NUMERIC(12, 2) NOT NULL CHECK (amount >= 0)
+);
+
+-- ---------- Debts (balances owed, shown in Finance) ----------
+CREATE TABLE IF NOT EXISTS debts (
+  id               SERIAL PRIMARY KEY,
+  name             TEXT NOT NULL,
+  balance          NUMERIC(12, 2) NOT NULL CHECK (balance >= 0),
+  starting_balance NUMERIC(12, 2) NOT NULL CHECK (starting_balance >= 0),
+  min_payment      NUMERIC(12, 2),
+  updated_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+  created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
