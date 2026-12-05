@@ -492,3 +492,55 @@ export async function sendTestReview(): Promise<string> {
   const r = await sendWeeklyReview({ test: true });
   return r.ok ? r.message : `Couldn't send: ${r.message}`;
 }
+
+// ---------- Paychecks ----------
+const dollars = (fd: FormData, k: string) => {
+  const n = Number(str(fd, k).replace(/[$,]/g, ""));
+  return Number.isFinite(n) && n >= 0 && n <= 1e9 ? n : null;
+};
+const setSetting = (key: string, value: string) =>
+  query(`INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [key, value]);
+
+export async function savePaySchedule(fd: FormData) {
+  const amount = dollars(fd, "amount");
+  const anchor = date(fd, "anchor", null);
+  if (!amount || !anchor) return;
+  const every = str(fd, "every") === "weekly" ? "weekly" : "biweekly";
+  await setSetting("pay_amount", amount.toFixed(2));
+  await setSetting("pay_anchor", anchor);
+  await setSetting("pay_every", every);
+  refresh();
+}
+
+/** Set a one-off amount for a single payday; an empty amount goes back to the usual one. */
+export async function savePaycheckAmount(fd: FormData) {
+  const day = date(fd, "day", null);
+  if (!day) return;
+  const amount = str(fd, "amount") === "" ? null : dollars(fd, "amount");
+  await query(`DELETE FROM paycheck_overrides WHERE day = $1::date`, [day]);
+  if (amount !== null) await query(`INSERT INTO paycheck_overrides (day, amount) VALUES ($1::date, $2)`, [day, amount.toFixed(2)]);
+  refresh();
+}
+
+// ---------- Debts ----------
+export async function addDebt(fd: FormData) {
+  const name = str(fd, "name", 60);
+  const balance = dollars(fd, "balance");
+  if (!name || balance === null) return;
+  const min = str(fd, "min_payment") === "" ? null : dollars(fd, "min_payment");
+  await query(`INSERT INTO debts (name, balance, starting_balance, min_payment) VALUES ($1, $2, $2, $3)`,
+    [name, balance.toFixed(2), min === null ? null : min.toFixed(2)]);
+  refresh();
+}
+/** Record a new balance. A balance above the starting one raises the start, so progress never goes negative. */
+export async function updateDebtBalance(fd: FormData) {
+  const balance = dollars(fd, "balance");
+  if (balance === null) return;
+  await query(`UPDATE debts SET balance = $2, starting_balance = GREATEST(starting_balance, $2), updated_at = now() WHERE id = $1`,
+    [id(fd), balance.toFixed(2)]);
+  refresh();
+}
+export async function deleteDebt(fd: FormData) {
+  await query(`DELETE FROM debts WHERE id = $1`, [id(fd)]);
+  refresh();
+}

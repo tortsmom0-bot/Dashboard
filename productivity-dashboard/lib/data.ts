@@ -239,3 +239,48 @@ export type ShoppingItem = { id: number; name: string; source: string | null; do
 export async function getShopping(): Promise<ShoppingItem[]> {
   return query<ShoppingItem>(`SELECT id, name, source, done FROM shopping_items ORDER BY done, created_at, id`);
 }
+
+// ---------- Paychecks ----------
+export type Paycheck = { day: string; amount: number; edited: boolean };
+export type PaySchedule = { amount: number | null; anchor: string | null; every: "weekly" | "biweekly"; upcoming: Paycheck[] };
+
+/** The next `count` paydays from today, from the saved schedule plus any one-off amounts. */
+export async function getPaychecks(count = 4, today = todayISO()): Promise<PaySchedule> {
+  const rows = await query<{ key: string; value: string }>(
+    `SELECT key, value FROM settings WHERE key IN ('pay_amount', 'pay_anchor', 'pay_every')`,
+  );
+  const s = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+  const amount = Number(s.pay_amount) > 0 ? Number(s.pay_amount) : null;
+  const anchor = /^\d{4}-\d{2}-\d{2}$/.test(s.pay_anchor ?? "") ? s.pay_anchor : null;
+  const every = s.pay_every === "weekly" ? "weekly" : "biweekly";
+  if (amount === null || anchor === null) return { amount, anchor, every, upcoming: [] };
+
+  const step = every === "weekly" ? 7 : 14;
+  const days = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${anchor}T00:00:00Z`)) / 86_400_000);
+  // First payday on or after today, stepping from the anchor in either direction.
+  const first = addDays(anchor, Math.max(0, Math.ceil(days / step)) * step);
+  const dates = Array.from({ length: count }, (_, i) => addDays(first, i * step));
+
+  const overrides = await query<{ day: string; amount: string }>(
+    `SELECT ${D("day")}, amount FROM paycheck_overrides WHERE day = ANY($1::date[])`,
+    [dates],
+  );
+  const map = new Map(overrides.map((o) => [o.day, Number(o.amount)]));
+  return {
+    amount, anchor, every,
+    upcoming: dates.map((day) => ({ day, amount: map.get(day) ?? amount, edited: map.has(day) })),
+  };
+}
+
+// ---------- Debts ----------
+export type Debt = { id: number; name: string; balance: number; start: number; minPayment: number | null };
+
+export async function getDebts(): Promise<Debt[]> {
+  const rows = await query<{ id: number; name: string; balance: string; starting_balance: string; min_payment: string | null }>(
+    `SELECT id, name, balance, starting_balance, min_payment FROM debts ORDER BY balance DESC, name`,
+  );
+  return rows.map((r) => ({
+    id: r.id, name: r.name, balance: Number(r.balance), start: Number(r.starting_balance),
+    minPayment: r.min_payment === null ? null : Number(r.min_payment),
+  }));
+}
