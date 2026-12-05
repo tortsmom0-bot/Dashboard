@@ -45,9 +45,9 @@ export function DefaultBannerArt() {
       {/* mug */}
       <rect x="780" y="100" width="34" height="34" rx="6" fill="#f6f2ec" />
       <path d="M814 108 q14 2 12 12 q-2 9 -12 9" stroke="#f6f2ec" strokeWidth="5" fill="none" />
-      {/* lamp shade, right */}
-      <path d="M1080 30 l60 0 l18 40 l-96 0 z" fill="#f5efe6" opacity="0.9" />
-      <rect x="1106" y="70" width="6" height="66" fill="#bda98f" />
+      {/* lamp, left (kept clear of the quote in the top-right corner) */}
+      <path d="M170 30 l60 0 l18 40 l-96 0 z" fill="#f5efe6" opacity="0.9" />
+      <rect x="196" y="70" width="6" height="66" fill="#bda98f" />
     </svg>
   );
 }
