@@ -1,7 +1,10 @@
 import { Shell } from "@/components/Shell";
-import { Bell, RefreshCw, Settings as SettingsIcon, Grid2x2 } from "lucide-react";
+import { Bell, Palette, RefreshCw, Settings as SettingsIcon, Grid2x2 } from "lucide-react";
 import { addArea, saveMorningTime, saveSettings, sendTestNotification, syncCalendarNow, toggleArchiveArea, updateArea } from "@/app/actions";
 import { StatusAction } from "@/components/StatusAction";
+import { AppearanceForm } from "@/components/AppearanceForm";
+import { ImageUpload } from "@/components/ImageUpload";
+import { resolveAppearance } from "@/lib/appearance";
 import { appleCalendarConfigured, getSyncStatus } from "@/lib/applecal";
 import { query } from "@/lib/db";
 import { ntfyServer, ntfyTopic } from "@/lib/morning";
@@ -35,6 +38,20 @@ export default async function SettingsPage() {
   return (
     <Shell>
     <div className="grid gap-4 xl:grid-cols-2">
+      <Card title="Appearance" icon={Palette} id="appearance-settings" className="xl:col-span-2">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <AppearanceForm
+            theme={(s as unknown as Record<string, string>).theme || "linen"}
+            current={resolveAppearance(s as unknown as Record<string, string>)}
+          />
+          <div className="space-y-4 border-stone-200 lg:border-l lg:pl-6">
+            <p className="text-xs text-stone-500">Your own pictures</p>
+            <ImageUpload imageKey="background" label="Page background" current={resolveAppearance(s as unknown as Record<string, string>).bgImage} />
+            <ImageUpload imageKey="banner" label="Banner at the top" current={s.banner} />
+            <p className="text-[11px] text-stone-400">Photos are resized automatically. Wide, calm pictures work best for the banner.</p>
+          </div>
+        </div>
+      </Card>
       <Card title="Apple Calendar" icon={RefreshCw} id="apple">
         {configured ? (
           <div className="space-y-3">

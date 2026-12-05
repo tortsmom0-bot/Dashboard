@@ -17,6 +17,7 @@ A personal planner and tracker built with **Next.js 14 (App Router)**, **Neon Po
 - **Weekly theme**: a theme card at the top of the page, with a rotating suggestion, an optional life area, and next week's theme.
 - **Apple Calendar** (read-only): your iCloud events show in Today's Plan and the Calendar.
 - **Morning notification**: a daily push through the free [ntfy](https://ntfy.sh) app with this week's theme, today's events, your plan, tasks due or overdue, and habits.
+- **Appearance** (Settings): color themes, custom background and accent colors, background patterns, font styles (classic, clean, soft, bubbly, groovy, retro), and your own background and banner photos. Photos are resized in the browser and stored in the database.
 - **Password lock**: one password for the whole dashboard (`DASHBOARD_PASSWORD`).
 
 ## Deploy to Vercel + Neon

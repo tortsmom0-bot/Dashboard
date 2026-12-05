@@ -33,12 +33,12 @@ export function WeeklyTheme({ monday, nextMonday, themes, areas }: {
   const area = current?.area_id ? areas.find((a) => a.id === current.area_id) : undefined;
   const idea = suggestionFor(monday);
   const nextIdea = suggestionFor(nextMonday);
-  const tint = area?.color ?? "#7fa88b";
+  const tint = area?.color;
 
   return (
     <section
       className="card relative overflow-hidden"
-      style={{ background: `linear-gradient(100deg, ${tint}1f, #ffffff 60%)` }}
+      style={{ background: `linear-gradient(100deg, ${tint ? `${tint}1f` : "var(--accent-soft)"}, #ffffff 60%)` }}
       aria-label="Weekly theme"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">

@@ -4,9 +4,9 @@ export function DefaultBannerArt() {
     <svg viewBox="0 0 1200 180" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full" aria-hidden>
       <defs>
         <linearGradient id="bg" x1="0" x2="1" y1="0" y2="1">
-          <stop offset="0" stopColor="#e9dfd2" />
-          <stop offset="0.55" stopColor="#f4eee6" />
-          <stop offset="1" stopColor="#efe6da" />
+          <stop offset="0" style={{ stopColor: "color-mix(in srgb, var(--accent) 18%, #ece4d9)" }} />
+          <stop offset="0.55" style={{ stopColor: "color-mix(in srgb, var(--bg) 70%, #f4eee6)" }} />
+          <stop offset="1" style={{ stopColor: "color-mix(in srgb, var(--accent) 12%, #efe6da)" }} />
         </linearGradient>
         <linearGradient id="glow" x1="0" x2="0" y1="0" y2="1">
           <stop offset="0" stopColor="#fffaf2" stopOpacity="0.95" />
@@ -36,8 +36,8 @@ export function DefaultBannerArt() {
         </g>
       </g>
       {/* desk */}
-      <rect x="0" y="138" width="1200" height="42" fill="#d9c9b4" />
-      <rect x="0" y="134" width="1200" height="6" fill="#cdb9a1" />
+      <rect x="0" y="138" width="1200" height="42" style={{ fill: "color-mix(in srgb, var(--accent) 22%, #d9c9b4)" }} />
+      <rect x="0" y="134" width="1200" height="6" style={{ fill: "color-mix(in srgb, var(--accent) 28%, #cdb9a1)" }} />
       {/* books */}
       <rect x="590" y="112" width="140" height="10" rx="2" fill="#e8e2d8" />
       <rect x="600" y="122" width="150" height="12" rx="2" fill="#c7b8a3" />

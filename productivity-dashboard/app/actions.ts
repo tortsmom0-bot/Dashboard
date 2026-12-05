@@ -212,7 +212,7 @@ export async function logFocusSession(minutes: number, label?: string) {
 export async function saveSettings(fd: FormData) {
   for (const key of ["title", "subtitle", "quote", "motto", "banner"]) {
     let value = str(fd, key, key === "banner" ? 2000 : 200);
-    if (key === "banner" && value && !/^https:\/\//i.test(value)) value = "";
+    if (key === "banner" && value && !/^https:\/\//i.test(value) && !/^\/api\/image\/banner\?v=\d+$/.test(value)) value = "";
     await query(
       `INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
       [key, value],
@@ -286,5 +286,56 @@ export async function saveWeekTheme(fd: FormData) {
 export async function clearWeekTheme(fd: FormData) {
   const week = date(fd, "week_start", null);
   if (week) await query(`DELETE FROM weekly_themes WHERE week_start = $1`, [week]);
+  refresh();
+}
+
+// ---------- Appearance ----------
+export async function saveAppearance(fd: FormData) {
+  const { PRESETS, PATTERNS, FONTS } = await import("@/lib/appearance");
+  const theme = PRESETS.some((p) => p.key === str(fd, "theme")) ? str(fd, "theme") : "linen";
+  const pattern = PATTERNS.some((p) => p.key === str(fd, "pattern")) ? str(fd, "pattern") : "none";
+  const preset = PRESETS.find((p) => p.key === theme)!;
+  // Only store custom colors when they differ from the chosen preset.
+  const bg = HEX.test(str(fd, "bg_color")) && str(fd, "bg_color").toLowerCase() !== preset.bg ? str(fd, "bg_color") : "";
+  const accent = HEX.test(str(fd, "accent_color")) && str(fd, "accent_color").toLowerCase() !== preset.accent ? str(fd, "accent_color") : "";
+  const font = FONTS.some((f) => f.key === str(fd, "font")) ? str(fd, "font") : "classic";
+  const fade = String(Math.min(90, Math.max(0, Math.round(Number(str(fd, "bg_fade")) || 0))));
+  for (const [key, value] of [["theme", theme], ["pattern", pattern], ["bg_color", bg], ["accent_color", accent], ["font", font], ["bg_fade", fade]]) {
+    await query(
+      `INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+      [key, value],
+    );
+  }
+  refresh();
+}
+
+// ---------- Uploaded images ----------
+const IMAGE_KEYS = { background: "bg_image", banner: "banner" } as const;
+
+export async function uploadImage(fd: FormData): Promise<string> {
+  const key = str(fd, "key") as keyof typeof IMAGE_KEYS;
+  const file = fd.get("file");
+  if (!(key in IMAGE_KEYS) || !(file instanceof Blob)) return "Something went wrong. Please try again.";
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return "Please choose a JPG, PNG or WebP image.";
+  if (file.size > 3.5 * 1024 * 1024) return "That image is too large. Please choose a smaller one.";
+  const data = Buffer.from(await file.arrayBuffer()).toString("base64");
+  await query(
+    `INSERT INTO images (key, mime, data, updated_at) VALUES ($1, $2, $3, now())
+     ON CONFLICT (key) DO UPDATE SET mime = EXCLUDED.mime, data = EXCLUDED.data, updated_at = now()`,
+    [key, file.type, data],
+  );
+  await query(
+    `INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+    [IMAGE_KEYS[key], `/api/image/${key}?v=${Date.now()}`],
+  );
+  refresh();
+  return "Uploaded.";
+}
+
+export async function removeImage(fd: FormData) {
+  const key = str(fd, "key") as keyof typeof IMAGE_KEYS;
+  if (!(key in IMAGE_KEYS)) return;
+  await query(`DELETE FROM images WHERE key = $1`, [key]);
+  await query(`UPDATE settings SET value = '' WHERE key = $1`, [IMAGE_KEYS[key]]);
   refresh();
 }

@@ -50,7 +50,7 @@ export function HabitTracker({ habits, areas, week, today }: { habits: Habit[]; 
                               fields={{ id: h.id, day: d }}
                               title={`${h.name}, ${fmt(d, { weekday: "long" })}: ${on ? "done" : "not done"}`}
                               className={`inline-flex h-[18px] w-[18px] items-center justify-center rounded-full border transition ${
-                                on ? "border-[#5f8a6c] bg-[#5f8a6c] text-white" : "border-stone-300 hover:border-[#5f8a6c]"
+                                on ? "border-[var(--accent)] bg-[var(--accent)] text-white" : "border-stone-300 hover:border-[var(--accent)]"
                               }`}
                             >
                               {on && <Check className="h-3 w-3" strokeWidth={3} />}

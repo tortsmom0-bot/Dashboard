@@ -91,7 +91,7 @@ export function CheckBox({ action, id, done, label, round = false }: {
       fields={{ id }}
       title={done ? `Mark "${label}" as not done` : `Mark "${label}" as done`}
       className={`flex h-4 w-4 shrink-0 items-center justify-center border transition ${round ? "rounded-full" : "rounded"} ${
-        done ? "border-[#6f9a7c] bg-[#6f9a7c] text-white" : "border-stone-300 bg-white hover:border-[#6f9a7c]"
+        done ? "border-[var(--accent)] bg-[var(--accent)] text-white" : "border-stone-300 bg-white hover:border-[var(--accent)]"
       }`}
     >
       {done && <Check className="h-3 w-3" strokeWidth={3} />}

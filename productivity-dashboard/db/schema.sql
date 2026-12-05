@@ -162,3 +162,11 @@ CREATE TABLE IF NOT EXISTS weekly_themes (
 
 INSERT INTO settings (key, value) VALUES ('morning_time', '07:00') ON CONFLICT (key) DO NOTHING;
 INSERT INTO settings (key, value) VALUES ('morning_sent', '') ON CONFLICT (key) DO NOTHING;
+
+-- ---------- Uploaded images (page background, banner) ----------
+CREATE TABLE IF NOT EXISTS images (
+  key        TEXT PRIMARY KEY CHECK (key IN ('background', 'banner')),
+  mime       TEXT NOT NULL,
+  data       TEXT NOT NULL,   -- base64; images are resized in the browser before upload
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

@@ -5,16 +5,36 @@
 :root {
   --series-1: #257de0;
   --surface-1: #ffffff;
+  --bg: #f7f5f1;
+  --accent: #5f8a6c;
+  --pattern: none;
+  --bg-image: none;
+  --bg-fade: 40%;
+  --font-heading: var(--ff-playfair);
+  --font-body: var(--ff-inter);
+  --font-card: var(--ff-inter);
+  --heading-weight: 400;
+  --card-weight: 600;
+  --accent-strong: color-mix(in srgb, var(--accent) 82%, black);
+  --accent-soft: color-mix(in srgb, var(--accent) 14%, white);
 }
 
-body { @apply bg-[#f7f5f1] font-sans text-stone-800 antialiased; }
+body { @apply font-sans text-stone-800 antialiased; background-color: var(--bg); background-image: var(--pattern); }
+/* Uploaded background photo: fixed behind everything, softened by a wash of the background color. */
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background-image: linear-gradient(color-mix(in srgb, var(--bg) var(--bg-fade), transparent), color-mix(in srgb, var(--bg) var(--bg-fade), transparent)), var(--bg-image);
+  background-size: cover; background-position: center;
+}
+.font-serif { font-weight: var(--heading-weight); }
+.card h2:not(.font-serif) { font-family: var(--font-card); font-weight: var(--card-weight); }
 
 @layer components {
   .card { @apply min-w-0 rounded-xl border border-stone-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(60,40,20,0.04)]; }
   .card-title { @apply mb-3 text-[15px] font-semibold text-stone-800; }
   .chip { @apply inline-flex max-w-full items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium; }
-  .input { @apply w-full min-w-0 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-[13px] text-stone-800 outline-none placeholder:text-stone-400 focus:border-[#7fa88b] focus:ring-2 focus:ring-[#7fa88b]/20; }
-  .btn { @apply inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#5f8a6c] px-3 py-1.5 text-[13px] font-medium text-white hover:bg-[#4f7a5c] disabled:opacity-50; }
+  .input { @apply w-full min-w-0 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-[13px] text-stone-800 outline-none placeholder:text-stone-400 focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)]; }
+  .btn { @apply inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 py-1.5 text-[13px] font-medium text-white hover:bg-[var(--accent-strong)] disabled:opacity-50; }
   .btn-ghost { @apply inline-flex items-center justify-center rounded-md px-2 py-1 text-xs text-stone-500 hover:bg-stone-100 hover:text-stone-900; }
   .row-action { @apply inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-stone-400 opacity-0 transition hover:bg-stone-100 hover:text-red-600 focus:opacity-100 group-hover/row:opacity-100; }
   .th { @apply pb-2 text-[11px] font-normal text-stone-400; }

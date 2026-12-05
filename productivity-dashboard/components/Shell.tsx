@@ -7,6 +7,7 @@ import { Modal } from "@/components/Modal";
 import { Nav } from "@/components/Nav";
 import { authEnabled } from "@/lib/auth";
 import { getAreas, getSettings } from "@/lib/data";
+import { appearanceCss, resolveAppearance } from "@/lib/appearance";
 import { logout } from "@/app/login/actions";
 
 const QUICK_ADD = [
@@ -34,6 +35,7 @@ export async function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen">
+      <style id="appearance" dangerouslySetInnerHTML={{ __html: appearanceCss(resolveAppearance(settings as unknown as Record<string, string>)) }} />
       {/* Banner */}
       <div className="relative h-28 overflow-hidden sm:h-36">
         {settings.banner ? (
@@ -42,7 +44,7 @@ export async function Shell({ children }: { children: React.ReactNode }) {
         ) : (
           <DefaultBannerArt />
         )}
-        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-[#f7f5f1]/60" />
+        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-[var(--bg)]/60" />
         {settings.quote && (
           <p className="absolute right-6 top-5 hidden max-w-[220px] text-right font-serif text-[15px] italic leading-snug text-stone-700 sm:block">
             {settings.quote}
@@ -53,7 +55,7 @@ export async function Shell({ children }: { children: React.ReactNode }) {
       <div className="mx-auto max-w-[1440px] px-4 pb-12 sm:px-6">
         <div className="relative -mt-9 flex items-end justify-between gap-4">
           <div>
-            <div className="flex h-16 w-16 items-center justify-center rounded-full border-4 border-[#f7f5f1] bg-white shadow-sm">
+            <div className="flex h-16 w-16 items-center justify-center rounded-full border-4 border-[var(--bg)] bg-white shadow-sm">
               <Sprout className="h-8 w-8 text-stone-700" strokeWidth={1.6} />
             </div>
             <h1 className="mt-2 font-serif text-3xl text-stone-900 sm:text-[34px]">{settings.title}</h1>
@@ -74,7 +76,7 @@ export async function Shell({ children }: { children: React.ReactNode }) {
 
             {settings.motto && (
               <div className="card hidden flex-col items-center px-5 py-6 text-center lg:flex">
-                <Sprout className="mb-3 h-7 w-7 text-[#6f9a7c]" strokeWidth={1.6} />
+                <Sprout className="mb-3 h-7 w-7 text-[var(--accent)]" strokeWidth={1.6} />
                 <p className="font-serif text-[15px] leading-relaxed text-stone-600">{settings.motto}</p>
               </div>
             )}
