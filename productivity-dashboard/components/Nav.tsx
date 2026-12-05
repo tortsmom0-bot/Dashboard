@@ -25,7 +25,7 @@ export function Nav({ compact = false }: { compact?: boolean }) {
   const path = usePathname();
   if (compact) {
     return (
-      <nav className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1" aria-label="Sections">
+      <nav className="scroll-fade -mx-4 flex gap-1 overflow-x-auto px-4 pb-1 pr-10" aria-label="Sections">
         {ITEMS.map(({ href, label, icon: Icon }) => (
           <Link key={href} href={href} className="flex shrink-0 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs text-stone-600">
             <Icon className="h-3.5 w-3.5" /> {label}

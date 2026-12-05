@@ -60,7 +60,7 @@ export function CheckIn({ logs, today, waterGoal }: { logs: DayLog[]; today: str
         ))}
       </div>
 
-      <table className="mt-4 w-full text-center text-[11px]">
+      <table className="mt-4 w-full table-fixed text-center text-[11px]">
         <caption className="sr-only">Mood and water, last 7 days</caption>
         <thead>
           <tr>{logs.map((l) => <th key={l.day} className={`th ${l.day === today ? "font-semibold text-stone-700" : ""}`}>{fmt(l.day, { weekday: "short" }).slice(0, 2)}</th>)}</tr>

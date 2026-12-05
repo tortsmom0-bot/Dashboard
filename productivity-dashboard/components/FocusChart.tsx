@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { BarChart3 } from "lucide-react";
 import type { FocusDay } from "@/lib/data";
 
 const W = 320;
@@ -30,16 +31,18 @@ export function FocusChart({ data }: { data: FocusDay[] }) {
 
   return (
     <section className="card">
-      <div className="mb-4 flex items-baseline justify-between">
-        <h2 className="card-title mb-0">Focus minutes · last 7 days</h2>
-        <span className="text-sm tabular-nums text-zinc-500">{Math.round((total / 60) * 10) / 10} h total</span>
+      <div className="mb-4 flex items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 text-[15px] font-semibold text-stone-800">
+          <BarChart3 className="h-[18px] w-[18px] text-stone-700" strokeWidth={1.8} aria-hidden /> Focus minutes · last 7 days
+        </h2>
+        <span className="shrink-0 text-[12px] tabular-nums text-stone-500">{Math.round((total / 60) * 10) / 10} h total</span>
       </div>
       <div className="relative">
         <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`Focus minutes per day, ${total} minutes total`}>
           {ticks.map((t) => (
             <g key={t}>
-              <line x1={PAD.left} x2={W - PAD.right} y1={y(t)} y2={y(t)} className="stroke-zinc-200 dark:stroke-zinc-800" strokeWidth={1} />
-              <text x={PAD.left - 6} y={y(t)} dy="0.32em" textAnchor="end" className="fill-zinc-500 text-[9px] tabular-nums">
+              <line x1={PAD.left} x2={W - PAD.right} y1={y(t)} y2={y(t)} className="stroke-stone-200" strokeWidth={1} />
+              <text x={PAD.left - 6} y={y(t)} dy="0.32em" textAnchor="end" className="fill-stone-400 text-[9px] tabular-nums">
                 {t}
               </text>
             </g>
@@ -57,7 +60,7 @@ export function FocusChart({ data }: { data: FocusDay[] }) {
             return (
               <g key={d.day}>
                 {path && <path d={path} fill="var(--series-1)" opacity={hover === null || hover === i ? 1 : 0.55} />}
-                <text x={cx} y={H - 6} textAnchor="middle" className={`text-[9px] ${i === data.length - 1 ? "fill-zinc-900 font-semibold dark:fill-zinc-100" : "fill-zinc-500"}`}>
+                <text x={cx} y={H - 6} textAnchor="middle" className={`text-[9px] ${i === data.length - 1 ? "fill-stone-800 font-semibold" : "fill-stone-400"}`}>
                   {i === data.length - 1 ? "Today" : dayLabel(d.day)}
                 </text>
                 {/* Hit target: the whole column, larger than the bar */}
@@ -76,13 +79,13 @@ export function FocusChart({ data }: { data: FocusDay[] }) {
         </svg>
         {hover !== null && (
           <div
-            className="pointer-events-none absolute -translate-x-1/2 -translate-y-full rounded-md border border-zinc-200 bg-white px-2 py-1 text-xs shadow-md dark:border-zinc-700 dark:bg-zinc-800"
+            className="pointer-events-none absolute -translate-x-1/2 -translate-y-full rounded-md border border-stone-200 bg-white px-2 py-1 text-xs shadow-md"
             style={{
               left: `${((PAD.left + slot * hover + slot / 2) / W) * 100}%`,
               top: `${(Math.min(y(data[hover].minutes), y(0) - 4) / H) * 100}%`,
             }}
           >
-            <div className="text-zinc-500">{new Date(`${data[hover].day}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" })}</div>
+            <div className="text-stone-500">{new Date(`${data[hover].day}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" })}</div>
             <div className="font-semibold tabular-nums">{data[hover].minutes} min</div>
           </div>
         )}

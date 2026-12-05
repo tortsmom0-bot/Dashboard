@@ -65,12 +65,14 @@ export default async function Home({ searchParams }: { searchParams: { m?: strin
 
       <div className="grid gap-4 xl:grid-cols-3 [&>*]:min-w-0">
         <Finance f={finance} budgets={budgets} />
-        <div className="xl:col-span-2"><MealPrepShopping prep={prep} items={shopping} today={today} /></div>
-      </div>
-
-      <div className="grid gap-4 xl:grid-cols-2 [&>*]:min-w-0">
-        <WorkBusiness tasks={tasks} today={today} />
-        <NotesResources notes={notes} />
+        {/* Meal prep on top, Work and Notes underneath, so this column fills the height of Finance */}
+        <div className="flex flex-col gap-4 xl:col-span-2">
+          <MealPrepShopping prep={prep} items={shopping} today={today} />
+          <div className="grid flex-1 gap-4 md:grid-cols-2 [&>*]:min-w-0">
+            <WorkBusiness tasks={tasks} today={today} />
+            <NotesResources notes={notes} />
+          </div>
+        </div>
       </div>
     </div>
     </Shell>
