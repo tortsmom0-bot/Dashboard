@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Check, ChevronLeft, ChevronRight, CalendarDays, Grid3x3, Target } from "lucide-react";
 import { archiveHabit, deleteEvent, deleteGoal, toggleGoal, toggleHabitDay } from "@/app/actions";
-import type { Area, CalEvent, Goal, Habit, Task } from "@/lib/data";
+import type { Area, CalEvent, ExternalEvent, Goal, Habit, Task } from "@/lib/data";
 import { addDays, addMonths, daysInMonth, fmt } from "@/lib/dates";
 import { AddEventForm, AddGoalForm, AddHabitForm } from "../forms";
 import { ActionButton, AddDisclosure, AreaBadgeIcon, Card, CheckBox, DeleteButton, Pill, shade } from "../ui";
@@ -73,20 +73,27 @@ export function HabitTracker({ habits, areas, week, today }: { habits: Habit[]; 
   );
 }
 
-export function Calendar({ month, events, tasks, areas, today }: {
-  month: string; events: CalEvent[]; tasks: Task[]; areas: Area[]; today: string;
+export function Calendar({ month, events, tasks, areas, today, apple }: {
+  month: string; events: CalEvent[]; tasks: Task[]; areas: Area[]; today: string; apple: ExternalEvent[];
 }) {
   const byId = new Map(areas.map((a) => [a.id, a]));
   const first = `${month}-01`;
   const lead = (new Date(`${first}T00:00:00Z`).getUTCDay() + 6) % 7;
   const total = Math.ceil((lead + daysInMonth(month)) / 7) * 7;
   const cells = Array.from({ length: total }, (_, i) => addDays(first, i - lead));
-  const items = new Map<string, { key: string; title: string; area?: Area; eventId?: number }[]>();
-  const push = (day: string, v: { key: string; title: string; area?: Area; eventId?: number }) => {
+  type Item = { key: string; title: string; tip?: string; area?: Area; eventId?: number; color?: string };
+  const items = new Map<string, Item[]>();
+  const push = (day: string, v: Item) => {
     if (!items.has(day)) items.set(day, []);
     items.get(day)!.push(v);
   };
   for (const e of events) push(e.day, { key: `e${e.id}`, title: e.title, area: e.area_id ? byId.get(e.area_id) : undefined, eventId: e.id });
+  for (const e of apple) {
+    for (let d = e.start_date; d <= e.end_date && d <= cells[cells.length - 1]; d = addDays(d, 1)) {
+      push(d, { key: `a${e.id}-${d}`, title: e.title, tip: `${e.start_time && d === e.start_date ? `${e.start_time} ` : ""}${e.title} (${e.calendar})`, color: e.color });
+    }
+  }
+  for (const [, list] of items) list.sort((a, b) => Number(!!b.color) - Number(!!a.color));
   for (const t of tasks) if (t.due_date && !t.done) push(t.due_date, { key: `t${t.id}`, title: `Due: ${t.title}` });
 
   return (
@@ -119,9 +126,9 @@ export function Calendar({ month, events, tasks, areas, today }: {
                 {list.slice(0, 2).map((it) => (
                   <div
                     key={it.key}
-                    title={it.title}
+                    title={it.tip ?? it.title}
                     className="group/row flex items-center gap-0.5 truncate rounded px-1 py-px text-[9.5px] leading-tight"
-                    style={{ background: it.area ? `${it.area.color}26` : "#f1efe9", color: it.area ? shade(it.area.color) : "#78716c" }}
+                    style={{ background: `${it.area?.color ?? it.color ?? "#a8a29e"}26`, color: it.area ? shade(it.area.color) : it.color ? shade(it.color) : "#78716c" }}
                   >
                     <span className="truncate">{it.title}</span>
                     {it.eventId && (

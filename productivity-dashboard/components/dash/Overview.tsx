@@ -1,6 +1,6 @@
 import { BarChart3, CalendarCheck, CalendarRange, Copy } from "lucide-react";
 import { copyPreviousPlan, deletePlanItem, togglePlanItem } from "@/app/actions";
-import type { Area, PlanItem } from "@/lib/data";
+import type { Area, ExternalEvent, PlanItem } from "@/lib/data";
 import { fmt } from "@/lib/dates";
 import { AddPlanForm } from "../forms";
 import { SubmitButton } from "../SubmitButton";
@@ -33,12 +33,20 @@ export function LifeAreas({ areas, activity, week }: { areas: Area[]; activity: 
   );
 }
 
-export function TodaysPlan({ items, areas, today }: { items: PlanItem[]; areas: Area[]; today: string }) {
+export function TodaysPlan({ items, areas, today, apple }: { items: PlanItem[]; areas: Area[]; today: string; apple: ExternalEvent[] }) {
   const byId = new Map(areas.map((a) => [a.id, a]));
+  type Row = { kind: "plan"; key: string; sort: string; p: PlanItem } | { kind: "apple"; key: string; sort: string; e: ExternalEvent };
+  const rows: Row[] = [
+    ...items.map((p) => ({ kind: "plan" as const, key: `p${p.id}`, sort: p.start_time, p })),
+    ...apple.map((e) => ({
+      kind: "apple" as const, key: `a${e.id}`, e,
+      sort: !e.start_time || e.start_date < today ? "00:00" : e.start_time,
+    })),
+  ].sort((a, b) => a.sort.localeCompare(b.sort));
   return (
     <Card id="plan" title="Today's Plan" icon={CalendarCheck} right={<Pill>Today</Pill>}>
       <p className="-mt-1 mb-3 text-xs text-stone-500">{fmt(today, { month: "short", day: "numeric", year: "numeric" })}</p>
-      {items.length === 0 && (
+      {rows.length === 0 && (
         <div className="rounded-lg border border-dashed border-stone-200 p-4 text-center text-xs text-stone-500">
           <p>No time blocks yet. Add one below.</p>
           <form action={copyPreviousPlan} className="mt-2">
@@ -47,15 +55,29 @@ export function TodaysPlan({ items, areas, today }: { items: PlanItem[]; areas: 
         </div>
       )}
       <ul className="divide-y divide-stone-100">
-        {items.map((p) => (
-          <li key={p.id} className="group/row flex items-center gap-2.5 py-2">
-            <CheckBox action={togglePlanItem} id={p.id} done={p.done} label={p.title} />
+        {rows.map((r) => r.kind === "plan" ? (
+          <li key={r.key} className="group/row flex items-center gap-2.5 py-2">
+            <CheckBox action={togglePlanItem} id={r.p.id} done={r.p.done} label={r.p.title} />
             <span className="w-[84px] shrink-0 text-[11px] tabular-nums text-stone-500">
-              {p.start_time}{p.end_time ? ` – ${p.end_time}` : ""}
+              {r.p.start_time}{r.p.end_time ? ` – ${r.p.end_time}` : ""}
             </span>
-            <span className={`min-w-0 flex-1 break-words text-[12.5px] leading-snug ${p.done ? "text-stone-400 line-through" : "text-stone-700"}`}>{p.title}</span>
-            <span className="hidden max-w-[104px] shrink-0 sm:inline-flex"><AreaChip area={p.area_id ? byId.get(p.area_id) : undefined} /></span>
-            <DeleteButton action={deletePlanItem} id={p.id} label={p.title} />
+            <span className={`min-w-0 flex-1 break-words text-[12.5px] leading-snug ${r.p.done ? "text-stone-400 line-through" : "text-stone-700"}`}>{r.p.title}</span>
+            <span className="hidden max-w-[104px] shrink-0 sm:inline-flex"><AreaChip area={r.p.area_id ? byId.get(r.p.area_id) : undefined} /></span>
+            <DeleteButton action={deletePlanItem} id={r.p.id} label={r.p.title} />
+          </li>
+        ) : (
+          <li key={r.key} className="flex items-center gap-2.5 py-2" title={`From your Apple Calendar (${r.e.calendar})${r.e.location ? ` · ${r.e.location}` : ""}`}>
+            <span className="h-4 w-4 shrink-0 rounded-full border-2" style={{ borderColor: r.e.color }} aria-hidden />
+            <span className="w-[84px] shrink-0 text-[11px] tabular-nums text-stone-500">
+              {!r.e.start_time ? "All day" : r.e.start_date < today ? "Continues" : `${r.e.start_time}${r.e.end_time && r.e.end_date === today ? ` – ${r.e.end_time}` : ""}`}
+            </span>
+            <span className="min-w-0 flex-1 break-words text-[12.5px] leading-snug text-stone-700">
+              {r.e.title}{r.e.location && <span className="text-stone-400"> · {r.e.location}</span>}
+            </span>
+            <span className="chip hidden max-w-[104px] shrink-0 bg-stone-100 text-stone-500 sm:inline-flex">
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: r.e.color }} /><span className="truncate">{r.e.calendar}</span>
+            </span>
+            <span className="w-5 shrink-0" />
           </li>
         ))}
       </ul>

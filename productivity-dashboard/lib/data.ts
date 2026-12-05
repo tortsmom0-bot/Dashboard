@@ -156,3 +156,27 @@ export async function getFocusByDay(n = 7): Promise<FocusDay[]> {
   const map = new Map(rows.map((r) => [r.day, Number(r.minutes)]));
   return days.map((day) => ({ day, minutes: map.get(day) ?? 0 }));
 }
+
+export type ExternalEvent = {
+  id: number; calendar: string; color: string; title: string; location: string | null;
+  start_date: string; end_date: string; start_time: string | null; end_time: string | null;
+};
+
+export async function getExternalEvents(from: string, to: string): Promise<ExternalEvent[]> {
+  return query<ExternalEvent>(
+    `SELECT id, calendar, color, title, location, ${D("start_date")}, ${D("end_date")}, start_time, end_time
+       FROM external_events WHERE end_date >= $1::date AND start_date <= $2::date
+      ORDER BY start_date, start_time NULLS FIRST, title`,
+    [from, to],
+  );
+}
+
+export type WeekTheme = { week_start: string; theme: string; focus: string | null; area_id: number | null };
+
+export async function getThemes(mondays: string[]): Promise<Map<string, WeekTheme>> {
+  const rows = await query<WeekTheme>(
+    `SELECT ${D("week_start")}, theme, focus, area_id FROM weekly_themes WHERE week_start = ANY($1::date[])`,
+    [mondays],
+  );
+  return new Map(rows.map((r) => [r.week_start, r]));
+}

@@ -1,6 +1,10 @@
 import { Shell } from "@/components/Shell";
-import { Settings as SettingsIcon, Grid2x2 } from "lucide-react";
-import { addArea, saveSettings, toggleArchiveArea, updateArea } from "@/app/actions";
+import { Bell, RefreshCw, Settings as SettingsIcon, Grid2x2 } from "lucide-react";
+import { addArea, saveMorningTime, saveSettings, sendTestNotification, syncCalendarNow, toggleArchiveArea, updateArea } from "@/app/actions";
+import { StatusAction } from "@/components/StatusAction";
+import { appleCalendarConfigured, getSyncStatus } from "@/lib/applecal";
+import { query } from "@/lib/db";
+import { ntfyServer, ntfyTopic } from "@/lib/morning";
 import { ResettingForm } from "@/components/ResettingForm";
 import { SubmitButton } from "@/components/SubmitButton";
 import { AreaBadgeIcon, Card } from "@/components/ui";
@@ -18,10 +22,65 @@ function IconSelect({ defaultValue }: { defaultValue?: string }) {
 }
 
 export default async function SettingsPage() {
-  const [s, areas] = await Promise.all([getSettings(), getAreas(true)]);
+  const [s, areas, sync, timeRow] = await Promise.all([
+    getSettings(), getAreas(true), getSyncStatus(),
+    query<{ value: string }>(`SELECT value FROM settings WHERE key = 'morning_time'`),
+  ]);
+  const morningTime = timeRow[0]?.value || "07:00";
+  const configured = appleCalendarConfigured();
+  const topic = ntfyTopic();
+  const usingDevSecret = !process.env.AUTH_SECRET && !process.env.NTFY_TOPIC;
+  const step = "flex gap-2 text-[12.5px] text-stone-600";
+  const n = (k: number) => <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-stone-100 text-[11px] font-medium text-stone-600">{k}</span>;
   return (
     <Shell>
     <div className="grid gap-4 xl:grid-cols-2">
+      <Card title="Apple Calendar" icon={RefreshCw} id="apple">
+        {configured ? (
+          <div className="space-y-3">
+            <p className="text-[12.5px] text-stone-600">
+              {sync.state === "ok" && <>✅ Connected: {sync.detail || "no calendars"}. {sync.events} events synced {sync.at && <>at {new Date(sync.at).toLocaleString("en-US", { timeZone: process.env.APP_TIME_ZONE || "UTC", dateStyle: "medium", timeStyle: "short" })}</>}.</>}
+              {sync.state === "error" && <span className="text-red-600">⚠️ {sync.detail}</span>}
+              {sync.state === "never" && <>Ready to sync for the first time.</>}
+            </p>
+            <StatusAction action={syncCalendarNow} label="Sync now" pendingLabel="Syncing…" />
+            <p className="text-[11px] text-stone-400">
+              Your calendars sync automatically each morning and whenever the dashboard is opened (at most every 30 minutes).
+              The dashboard only reads your calendar; it never changes it.
+            </p>
+          </div>
+        ) : (
+          <ol className="space-y-2.5">
+            <li className={step}>{n(1)}<span>Go to <a className="underline" href="https://account.apple.com" target="_blank" rel="noopener noreferrer">account.apple.com</a>, sign in, then open <b>Sign-In and Security → App-Specific Passwords</b>.</span></li>
+            <li className={step}>{n(2)}<span>Click <b>+</b>, name it <b>Life Planner</b>, and copy the password it shows (it looks like <code>abcd-efgh-ijkl-mnop</code>).</span></li>
+            <li className={step}>{n(3)}<span>In Vercel, open your project → <b>Settings → Environment Variables</b> and add <code>ICLOUD_USERNAME</code> (your Apple ID email) and <code>ICLOUD_APP_PASSWORD</code> (the password from step 2).</span></li>
+            <li className={step}>{n(4)}<span>Redeploy (Deployments → ⋯ → Redeploy). This page will then show a <b>Sync now</b> button.</span></li>
+          </ol>
+        )}
+      </Card>
+
+      <Card title="Morning notification" icon={Bell} id="morning">
+        <ol className="space-y-2.5">
+          <li className={step}>{n(1)}<span>Install the free <b>ntfy</b> app from the App Store and allow notifications.</span></li>
+          <li className={step}>{n(2)}<span>In ntfy, tap <b>+</b> and subscribe to this topic (keep it private; anyone with the name can read your messages):</span></li>
+        </ol>
+        <p className="my-2 select-all break-all rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 font-mono text-[13px] text-stone-800">{topic}</p>
+        {usingDevSecret && <p className="mb-2 text-[11.5px] text-red-600">AUTH_SECRET isn&apos;t set, so this topic name isn&apos;t private. Set AUTH_SECRET in Vercel first.</p>}
+        {ntfyServer() !== "https://ntfy.sh" && <p className="mb-2 text-[11.5px] text-stone-500">Server: {ntfyServer()}</p>}
+        <ol start={3} className="space-y-2.5">
+          <li className={step}>{n(3)}<span>Pick when it arrives, then send a test.</span></li>
+        </ol>
+        <form action={saveMorningTime} className="mt-2 flex items-center gap-2">
+          <input name="morning_time" type="time" defaultValue={morningTime} className="input w-auto" aria-label="Morning notification time" required />
+          <SubmitButton className="btn-ghost border border-stone-200">Save time</SubmitButton>
+        </form>
+        <div className="mt-3"><StatusAction action={sendTestNotification} label="Send test notification" pendingLabel="Sending…" /></div>
+        <p className="mt-3 text-[11px] text-stone-400">
+          Includes this week&apos;s theme, today&apos;s events, your plan, tasks due or overdue, and habits. Vercel&apos;s free plan runs the daily job
+          once a day between 9:00 and 10:00 UTC; if your chosen time is earlier than that, the message arrives when the job runs.
+        </p>
+      </Card>
+
       <Card title="Page" icon={SettingsIcon}>
         <form action={saveSettings} className="space-y-3">
           {([

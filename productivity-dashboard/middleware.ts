@@ -14,5 +14,5 @@ export async function middleware(req: NextRequest) {
 
 export const config = {
   // Everything except the login page and static assets.
-  matcher: ["/((?!login|_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!login|api/cron|_next/static|_next/image|favicon.ico).*)"],
 };

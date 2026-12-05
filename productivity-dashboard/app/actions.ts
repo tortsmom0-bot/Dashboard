@@ -245,3 +245,46 @@ export async function toggleArchiveArea(fd: FormData) {
   await query(`UPDATE life_areas SET archived = NOT archived WHERE id = $1`, [id(fd)]);
   refresh();
 }
+
+// ---------- Apple Calendar ----------
+export async function syncCalendarNow(): Promise<string> {
+  const { syncAppleCalendar } = await import("@/lib/applecal");
+  const r = await syncAppleCalendar();
+  refresh();
+  if (r.ok) return `Synced ${r.events} event${r.events === 1 ? "" : "s"} from ${r.calendars.join(", ") || "no calendars"}.`;
+  return r.error === "Not set up" ? "Apple Calendar isn't set up yet. See the steps below." : `Sync failed: ${r.error}`;
+}
+
+// ---------- Morning notification ----------
+export async function saveMorningTime(fd: FormData) {
+  const t = time(fd, "morning_time");
+  if (!t) return;
+  await query(
+    `INSERT INTO settings (key, value) VALUES ('morning_time', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+    [t],
+  );
+  refresh();
+}
+export async function sendTestNotification(): Promise<string> {
+  const { sendMorning } = await import("@/lib/morning");
+  const r = await sendMorning({ test: true });
+  return r.ok ? r.message : `Couldn't send: ${r.message}`;
+}
+
+// ---------- Weekly theme ----------
+export async function saveWeekTheme(fd: FormData) {
+  const theme = str(fd, "theme", 80);
+  const week = date(fd, "week_start", null);
+  if (!theme || !week) return;
+  await query(
+    `INSERT INTO weekly_themes (week_start, theme, focus, area_id) VALUES ($1, $2, NULLIF($3, ''), $4)
+     ON CONFLICT (week_start) DO UPDATE SET theme = EXCLUDED.theme, focus = EXCLUDED.focus, area_id = EXCLUDED.area_id`,
+    [week, theme, str(fd, "focus", 200), optId(fd, "area_id")],
+  );
+  refresh();
+}
+export async function clearWeekTheme(fd: FormData) {
+  const week = date(fd, "week_start", null);
+  if (week) await query(`DELETE FROM weekly_themes WHERE week_start = $1`, [week]);
+  refresh();
+}

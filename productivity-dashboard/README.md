@@ -14,6 +14,9 @@ A personal planner and tracker built with **Next.js 14 (App Router)**, **Neon Po
 - **Work & Business**: work tasks and a research/knowledge list.
 - **Notes & Resources**: notes and quick links.
 - **Quick Add** in the sidebar, the **Focus Timer** page (pomodoro plus a minutes chart), and **Settings**, where you edit the title, quote, banner image and life areas (rename, recolor, change the icon, add, hide).
+- **Weekly theme**: a theme card at the top of the page, with a rotating suggestion, an optional life area, and next week's theme.
+- **Apple Calendar** (read-only): your iCloud events show in Today's Plan and the Calendar.
+- **Morning notification**: a daily push through the free [ntfy](https://ntfy.sh) app with this week's theme, today's events, your plan, tasks due or overdue, and habits.
 - **Password lock**: one password for the whole dashboard (`DASHBOARD_PASSWORD`).
 
 ## Deploy to Vercel + Neon
@@ -28,6 +31,17 @@ A personal planner and tracker built with **Next.js 14 (App Router)**, **Neon Po
    | `AUTH_SECRET` | a long random string (`openssl rand -hex 32`) |
    | `APP_TIME_ZONE` | your IANA zone, e.g. `America/New_York` (decides what "today" means) |
 4. Deploy. The `vercel-build` script runs `db/schema.sql` before `next build`. The schema is idempotent, so running it on every deploy is safe.
+
+### Optional: Apple Calendar and the morning notification
+
+| Name | Value |
+|---|---|
+| `ICLOUD_USERNAME` | your Apple ID email |
+| `ICLOUD_APP_PASSWORD` | an app-specific password from account.apple.com → Sign-In and Security → App-Specific Passwords |
+| `CRON_SECRET` | any long random string; Vercel sends it to the daily job so nobody else can trigger it |
+| `NTFY_TOPIC` | optional; by default a private topic name is derived from `AUTH_SECRET` and shown in Settings |
+
+`vercel.json` runs `/api/cron/morning` once a day at 09:00 UTC (the free plan runs it some time within that hour). The job syncs the calendar, then schedules the ntfy notification for the time chosen in **Settings**. If that time has already passed, it sends straight away. The notification goes out at most once a day.
 
 > Without `DASHBOARD_PASSWORD`, the dashboard is **open to anyone with the URL**. Always set it in production.
 
@@ -57,6 +71,10 @@ components/
   ui.tsx             cards, chips, bars, checkboxes
 lib/db.ts            query helper (Neon HTTP or node-postgres)
 lib/data.ts          read queries
+lib/applecal.ts      Apple Calendar (iCloud CalDAV) sync
+lib/morning.ts       morning notification (ntfy)
+lib/themes.ts        weekly theme ideas
+app/api/cron/        daily job: calendar sync + morning notification
 lib/icons.tsx        icons available for life areas
 lib/dates.ts         time-zone-aware "today" helpers
 middleware.ts        password gate

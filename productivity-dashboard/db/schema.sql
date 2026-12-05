@@ -161,3 +161,4 @@ CREATE TABLE IF NOT EXISTS weekly_themes (
 );
 
 INSERT INTO settings (key, value) VALUES ('morning_time', '07:00') ON CONFLICT (key) DO NOTHING;
+INSERT INTO settings (key, value) VALUES ('morning_sent', '') ON CONFLICT (key) DO NOTHING;
