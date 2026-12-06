@@ -18,6 +18,14 @@ const to12h = (hhmm: string) => {
   return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 };
 
+/** The morning routine from Settings, or null if none is set. */
+export function morningRoutine(settings: { morning_routine_label?: string; morning_routine_url?: string }) {
+  const url = settings.morning_routine_url && /^https:\/\/\S+$/i.test(settings.morning_routine_url) ? settings.morning_routine_url : "";
+  // Not saved yet: default to Pilates. Saved blank with no link: the routine is turned off.
+  const label = (settings.morning_routine_label ?? "Morning Pilates").trim() || (url ? "Morning routine" : "");
+  return label ? { label, url } : null;
+}
+
 export async function buildMorningMessage(day = todayISO()) {
   const monday = weekDays(day)[0];
   const [settings, themes, events, plan, tasks, habits] = await Promise.all([
@@ -25,6 +33,13 @@ export async function buildMorningMessage(day = todayISO()) {
   ]);
   const dashEvents = await query<{ title: string }>(`SELECT title FROM events WHERE day = $1::date ORDER BY id`, [day]);
   const lines: string[] = [];
+
+  const routine = morningRoutine(settings);
+  if (routine) {
+    lines.push(`🧘 Start with ${routine.label}`);
+    if (routine.url) lines.push(routine.url);
+    lines.push("");
+  }
 
   const theme = themes.get(monday);
   if (theme) {
@@ -77,6 +92,7 @@ export async function buildMorningMessage(day = todayISO()) {
   return {
     title: `Good morning! ${fmt(day, { weekday: "long", month: "short", day: "numeric" })}`,
     body: lines.join("\n").trim().slice(0, 3900),
+    routine,
   };
 }
 
@@ -114,7 +130,7 @@ export async function sendMorning({ test = false } = {}): Promise<SendResult> {
   }
   const settings = await query<{ value: string }>(`SELECT value FROM settings WHERE key = 'morning_time'`);
   const time = /^\d{2}:\d{2}$/.test(settings[0]?.value ?? "") ? settings[0].value : "07:00";
-  const { title, body } = await buildMorningMessage(day);
+  const { title, body, routine } = await buildMorningMessage(day);
 
   const headers: Record<string, string> = {
     Title: title,
@@ -122,6 +138,11 @@ export async function sendMorning({ test = false } = {}): Promise<SendResult> {
     Priority: "default",
   };
   if (process.env.VERCEL_PROJECT_PRODUCTION_URL) headers.Click = `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
+  // A button on the notification that opens the routine video directly. Header values must stay ASCII.
+  if (routine?.url && /^[\x20-\x7e]+$/.test(routine.url)) {
+    const label = routine.label.replace(/[^\x20-\x7e]|[,;]/g, "").trim() || "routine";
+    headers.Actions = `view, ${label}, ${routine.url}`;
+  }
   let when = "now";
   if (!test) {
     const at = localTimeToday(time, day);

@@ -12,7 +12,7 @@ export type Meal = { day: string; breakfast: string | null; lunch: string | null
 export type Txn = { id: number; day: string; kind: "income" | "expense"; category: string; description: string | null; amount: number };
 export type Note = { id: number; body: string; url: string | null; pinned: boolean; updated_at: string };
 export type FocusDay = { day: string; minutes: number };
-export type Settings = { title: string; subtitle: string; quote: string; motto: string; banner: string };
+export type Settings = { title: string; subtitle: string; quote: string; motto: string; banner: string; morning_routine_label?: string; morning_routine_url?: string };
 
 const D = (col: string) => `to_char(${col}, 'YYYY-MM-DD') AS ${col.split(".").pop()}`;
 
