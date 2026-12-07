@@ -268,6 +268,19 @@ export async function saveMorningTime(fd: FormData) {
   );
   refresh();
 }
+/** The morning routine (e.g. a Pilates video) shown at the top of the morning message and on Today's Plan. */
+export async function saveMorningRoutine(fd: FormData) {
+  const label = str(fd, "morning_routine_label", 60);
+  let url = str(fd, "morning_routine_url", 2000);
+  if (url && !/^https:\/\/\S+$/i.test(url)) url = "";
+  for (const [key, value] of [["morning_routine_label", label], ["morning_routine_url", url]]) {
+    await query(
+      `INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+      [key, value],
+    );
+  }
+  refresh();
+}
 export async function sendTestNotification(): Promise<string> {
   const { sendMorning } = await import("@/lib/morning");
   const r = await sendMorning({ test: true });

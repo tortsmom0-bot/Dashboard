@@ -1,6 +1,6 @@
 import { Shell } from "@/components/Shell";
 import { Bell, Palette, RefreshCw, Settings as SettingsIcon, Grid2x2 } from "lucide-react";
-import { addArea, saveMorningTime, saveReviewSettings, saveSettings, sendTestNotification, sendTestReview, syncCalendarNow, toggleArchiveArea, updateArea } from "@/app/actions";
+import { addArea, saveMorningRoutine, saveMorningTime, saveReviewSettings, saveSettings, sendTestNotification, sendTestReview, syncCalendarNow, toggleArchiveArea, updateArea } from "@/app/actions";
 import { StatusAction } from "@/components/StatusAction";
 import { AppearanceForm } from "@/components/AppearanceForm";
 import { ImageUpload } from "@/components/ImageUpload";
@@ -92,6 +92,15 @@ export default async function SettingsPage() {
           <input name="morning_time" type="time" defaultValue={morningTime} className="input w-auto" aria-label="Morning notification time" required />
           <SubmitButton className="btn-ghost border border-stone-200">Save time</SubmitButton>
         </form>
+        <div className="mt-4 rounded-lg border border-stone-200 bg-stone-50/60 p-3">
+          <h3 className="text-[13px] font-semibold text-stone-800">Morning routine</h3>
+          <p className="mt-1 text-[12px] text-stone-500">Shown first in your morning message, with a button that opens the video, and on Today&apos;s Plan.</p>
+          <form action={saveMorningRoutine} className="mt-2 grid gap-2 sm:grid-cols-[minmax(0,180px)_minmax(0,1fr)_auto]">
+            <input name="morning_routine_label" defaultValue={s.morning_routine_label ?? "Morning Pilates"} placeholder="Morning Pilates" maxLength={60} className="input" aria-label="Routine name" />
+            <input name="morning_routine_url" type="url" defaultValue={s.morning_routine_url ?? ""} placeholder="Paste the video link (https://…)" pattern="https://.*" className="input" aria-label="Routine video link" />
+            <SubmitButton className="btn-ghost border border-stone-200">Save</SubmitButton>
+          </form>
+        </div>
         <div className="mt-3"><StatusAction action={sendTestNotification} label="Send test notification" pendingLabel="Sending…" /></div>
         <p className="mt-3 text-[11px] text-stone-400">
           Includes this week&apos;s theme, today&apos;s events, your plan, tasks due or overdue, and habits. Vercel&apos;s free plan runs the daily job

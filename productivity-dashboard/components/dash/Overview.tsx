@@ -33,7 +33,7 @@ export function LifeAreas({ areas, activity, week }: { areas: Area[]; activity: 
   );
 }
 
-export function TodaysPlan({ items, areas, today, apple }: { items: PlanItem[]; areas: Area[]; today: string; apple: ExternalEvent[] }) {
+export function TodaysPlan({ items, areas, today, apple, routine }: { items: PlanItem[]; areas: Area[]; today: string; apple: ExternalEvent[]; routine?: { label: string; url: string } | null }) {
   const byId = new Map(areas.map((a) => [a.id, a]));
   type Row = { kind: "plan"; key: string; sort: string; p: PlanItem } | { kind: "apple"; key: string; sort: string; e: ExternalEvent };
   const rows: Row[] = [
@@ -46,6 +46,17 @@ export function TodaysPlan({ items, areas, today, apple }: { items: PlanItem[]; 
   return (
     <Card id="plan" title="Today's Plan" icon={CalendarCheck} right={<Pill>Today</Pill>}>
       <p className="-mt-1 mb-3 text-xs text-stone-500">{fmt(today, { month: "short", day: "numeric", year: "numeric" })}</p>
+      {routine && (
+        <div className="mb-3 flex items-center gap-2.5 rounded-lg border border-stone-200 bg-stone-50/70 px-3 py-2">
+          <span aria-hidden className="text-base leading-none">🧘</span>
+          <span className="min-w-0 flex-1 text-[12.5px] font-medium text-stone-700">{routine.label}</span>
+          {routine.url ? (
+            <a href={routine.url} target="_blank" rel="noopener noreferrer" className="btn-ghost border border-stone-200 text-[12px]">Open video</a>
+          ) : (
+            <a href="/settings#morning" className="text-[11.5px] text-stone-500 underline underline-offset-2">Add link</a>
+          )}
+        </div>
+      )}
       {rows.length === 0 && (
         <div className="rounded-lg border border-dashed border-stone-200 p-4 text-center text-xs text-stone-500">
           <p>No time blocks yet. Add one below.</p>
