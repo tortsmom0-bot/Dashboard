@@ -2,13 +2,17 @@
 -- up 6:15-6:30, work from home 8 AM-4 PM on weekdays, dog walk after breakfast.
 -- scripts/migrate.mjs runs each file in db/seeds once and records it in settings as seed:<file name>.
 
--- Replace earlier drafts of this week (v1, v2) if a preview build already applied them.
+-- Replace earlier drafts of this week (v1-v3) if a preview build already applied them.
 DELETE FROM plan_items
 WHERE day BETWEEN '2026-12-07' AND '2026-12-13' AND NOT done AND title IN (
   'Morning Pilates', 'Breakfast', 'Dog walk', 'Work', 'Read: book of the week', 'Pick the book of the week', 'Set up the 2027 journal of it all',
   'Christmas bucket list', '2026 year in review audit (part 1)', '2026 year in review audit (part 2)',
   'Stocking stuffer list + budget', 'Letter to yourself, this time next year', 'Stocking stuffer shopping',
-  'Do one thing from the Christmas bucket list', 'My cringe list', 'Weekly review + plan next week');
+  'Do one thing from the Christmas bucket list', 'My cringe list', 'Weekly review + plan next week',
+  'Plan the day: calendar, inbox, top 3', 'Focus: case notes + documentation', 'Break: stretch + water',
+  'Calls, meetings + client follow-ups', 'Lunch away from the desk', 'Fresh air with the dog',
+  'Focus: caseload review + case work', 'Break: move + refill water', 'Emails, admin + follow-ups',
+  'Wrap up: tomorrow''s top 3', 'Lunch', 'Reset for the week: meal prep, laundry, tidy');
 DELETE FROM tasks WHERE NOT done AND title IN (
   'Pick the book of the week', 'Set up the 2027 journal of it all', 'Write a Christmas bucket list',
   'Do the 2026 year in review audit', 'Plan stocking stuffers (list + budget)',
@@ -24,8 +28,9 @@ INSERT INTO habits (name)
 SELECT 'Dog walk' WHERE NOT EXISTS (SELECT 1 FROM habits WHERE lower(name) = 'dog walk' AND NOT archived);
 
 -- This week's homework list as tasks
+INSERT INTO tasks (title, priority, due_date, done, completed_at) VALUES
+  ('Pick the book of the week: A Night with Ms. Grinch', 2, '2026-12-07', TRUE, now());
 INSERT INTO tasks (title, priority, due_date) VALUES
-  ('Pick the book of the week', 2, '2026-12-07'),
   ('Set up the 2027 journal of it all', 2, '2026-12-07'),
   ('Write a Christmas bucket list', 2, '2026-12-08'),
   ('Do the 2026 year in review audit', 1, '2026-12-10'),
@@ -59,15 +64,14 @@ FROM generate_series('2026-12-12'::date, '2026-12-13'::date, interval '1 day') A
           ('08:05', '08:30', 'Breakfast'),
           ('08:30', '09:00', 'Dog walk')) AS t(s, e, title);
 
--- Reading every evening
+-- Book of the week every evening
 INSERT INTO plan_items (day, start_time, end_time, title)
-SELECT d::date, '21:00', '21:20', 'Read: book of the week'
+SELECT d::date, '21:00', '21:20', 'Book of the week: A Night with Ms. Grinch'
 FROM generate_series('2026-12-07'::date, '2026-12-13'::date, interval '1 day') AS d;
 
 -- Homework blocks: after work on weekdays, daytime on the weekend
 INSERT INTO plan_items (day, start_time, end_time, title) VALUES
-  ('2026-12-07', '16:30', '17:00', 'Pick the book of the week'),
-  ('2026-12-07', '17:00', '18:00', 'Set up the 2027 journal of it all'),
+  ('2026-12-07', '16:30', '17:30', 'Set up the 2027 journal of it all'),
   ('2026-12-08', '16:30', '17:30', 'Christmas bucket list'),
   ('2026-12-09', '16:30', '18:00', '2026 year in review audit (part 1)'),
   ('2026-12-10', '16:30', '17:30', '2026 year in review audit (part 2)'),
