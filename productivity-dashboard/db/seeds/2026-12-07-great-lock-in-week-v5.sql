@@ -2,7 +2,7 @@
 -- up 6:15-6:30, work from home 8 AM-4 PM on weekdays, dog walk after breakfast.
 -- scripts/migrate.mjs runs each file in db/seeds once and records it in settings as seed:<file name>.
 
--- Replace earlier drafts of this week (v1-v3) if a preview build already applied them.
+-- Replace earlier drafts of this week (v1-v4) if a preview build already applied them.
 DELETE FROM plan_items
 WHERE day BETWEEN '2026-12-07' AND '2026-12-13' AND NOT done AND title IN (
   'Morning Pilates', 'Breakfast', 'Dog walk', 'Work', 'Read: book of the week', 'Pick the book of the week', 'Set up the 2027 journal of it all',
@@ -12,7 +12,8 @@ WHERE day BETWEEN '2026-12-07' AND '2026-12-13' AND NOT done AND title IN (
   'Plan the day: calendar, inbox, top 3', 'Focus: case notes + documentation', 'Break: stretch + water',
   'Calls, meetings + client follow-ups', 'Lunch away from the desk', 'Fresh air with the dog',
   'Focus: caseload review + case work', 'Break: move + refill water', 'Emails, admin + follow-ups',
-  'Wrap up: tomorrow''s top 3', 'Lunch', 'Reset for the week: meal prep, laundry, tidy');
+  'Wrap up: tomorrow''s top 3', 'Lunch', 'Book of the week: A Night with Ms. Grinch', 'Reset for the week: meal prep, laundry, tidy');
+DELETE FROM tasks WHERE title = 'Pick the book of the week: A Night with Ms. Grinch';
 DELETE FROM tasks WHERE NOT done AND title IN (
   'Pick the book of the week', 'Set up the 2027 journal of it all', 'Write a Christmas bucket list',
   'Do the 2026 year in review audit', 'Plan stocking stuffers (list + budget)',
@@ -66,7 +67,7 @@ FROM generate_series('2026-12-12'::date, '2026-12-13'::date, interval '1 day') A
 
 -- Book of the week every evening
 INSERT INTO plan_items (day, start_time, end_time, title)
-SELECT d::date, '21:00', '21:20', 'Book of the week: A Night with Ms. Grinch'
+SELECT d::date, '20:00', '20:20', 'Book of the week: A Night with Ms. Grinch'
 FROM generate_series('2026-12-07'::date, '2026-12-13'::date, interval '1 day') AS d;
 
 -- Homework blocks: after work on weekdays, daytime on the weekend
@@ -87,3 +88,8 @@ INSERT INTO plan_items (day, start_time, end_time, title) VALUES
 
 -- Morning message lands as she wakes up, before Pilates (only if still on the 7:00 default).
 UPDATE settings SET value = '06:30' WHERE key = 'morning_time' AND value = '07:00';
+
+-- Books list, pinned in Notes & Resources
+INSERT INTO notes (body, pinned)
+SELECT E'📚 Books\nNow: A Night with Ms. Grinch\nUp next: A Novel Christmas by Charity Shane\nUp next: Naughty or Nice by Eric Jerome Dickey', TRUE
+WHERE NOT EXISTS (SELECT 1 FROM notes WHERE body LIKE '📚 Books%');
