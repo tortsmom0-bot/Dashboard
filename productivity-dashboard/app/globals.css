@@ -105,3 +105,24 @@ html[data-dark] .banner-quote { text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7); }
 html[data-dark] .stroke-stone-200 { stroke: var(--line); }
 html[data-dark] .fill-stone-800 { fill: #f5f4f2; }
 html[data-dark] .fill-stone-400 { fill: #8b8781; }
+
+/* ---- Feedback & celebration (Today at a glance, checkmarks, toast) ---- */
+.ring-fill { transition: stroke-dashoffset 600ms cubic-bezier(0.22, 1, 0.36, 1), stroke 300ms; }
+html[data-dark] .stroke-stone-100 { stroke: var(--surface-3); }
+
+@keyframes check-pop {
+  0% { transform: scale(0.4); opacity: 0; }
+  60% { transform: scale(1.25); opacity: 1; }
+  100% { transform: scale(1); }
+}
+.check-pop { animation: check-pop 260ms ease-out; }
+
+@keyframes toast-in {
+  from { transform: translateY(12px) scale(0.96); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.toast-in { animation: toast-in 240ms ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ring-fill, .check-pop, .toast-in { transition: none; animation: none; }
+}

@@ -53,7 +53,7 @@ export function HabitTracker({ habits, areas, week, today }: { habits: Habit[]; 
                                 on ? "border-[var(--accent)] bg-[var(--accent)] text-white" : "border-stone-300 hover:border-[var(--accent)]"
                               }`}
                             >
-                              {on && <Check className="h-3 w-3" strokeWidth={3} />}
+                              {on && <Check className="check-pop h-3 w-3" strokeWidth={3} />}
                             </ActionButton>
                           )}
                         </td>

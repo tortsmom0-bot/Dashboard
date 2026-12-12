@@ -3,6 +3,7 @@ import { Calendar, Goals, HabitTracker } from "@/components/dash/Middle";
 import { Finance, Food, NotesResources, WorkBusiness } from "@/components/dash/Bottom";
 import { LifeAreas, Progress, TodaysPlan, WeeklyOverview } from "@/components/dash/Overview";
 import { WeeklyTheme } from "@/components/dash/Theme";
+import { TodayGlance } from "@/components/dash/Glance";
 import { CheckIn, Journal } from "@/components/dash/Wellbeing";
 import { MealPrepShopping } from "@/components/dash/MealPrep";
 import { syncIfStale } from "@/lib/applecal";
@@ -45,6 +46,7 @@ export default async function Home({ searchParams }: { searchParams: { m?: strin
   return (
     <Shell>
     <div className="space-y-4">
+      <TodayGlance plan={plan} habits={habits} tasks={tasks} logs={logs} today={today} waterGoal={Number(waterGoal) || 8} />
       <WeeklyTheme monday={week[0]} nextMonday={nextMonday} themes={themes} areas={areas} />
       <LifeAreas areas={areas} activity={activity} week={week} />
 

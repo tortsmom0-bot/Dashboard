@@ -94,7 +94,7 @@ export function CheckBox({ action, id, done, label, round = false }: {
         done ? "border-[var(--accent)] bg-[var(--accent)] text-white" : "border-stone-300 bg-white hover:border-[var(--accent)]"
       }`}
     >
-      {done && <Check className="h-3 w-3" strokeWidth={3} />}
+      {done && <Check className="check-pop h-3 w-3" strokeWidth={3} />}
     </ActionButton>
   );
 }
