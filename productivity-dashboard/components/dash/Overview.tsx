@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { BarChart3, CalendarCheck, CalendarRange, Copy } from "lucide-react";
 import { copyPreviousPlan, deletePlanItem, togglePlanItem } from "@/app/actions";
 import type { Area, ExternalEvent, PlanItem } from "@/lib/data";
@@ -33,7 +34,21 @@ export function LifeAreas({ areas, activity, week }: { areas: Area[]; activity: 
   );
 }
 
-export function TodaysPlan({ items, areas, today, apple, routine }: { items: PlanItem[]; areas: Area[]; today: string; apple: ExternalEvent[]; routine?: { label: string; url: string } | null }) {
+function DaySwitch({ isTomorrow }: { isTomorrow: boolean }) {
+  const tab = (on: boolean) =>
+    `rounded px-2 py-0.5 text-[11px] transition ${on ? "bg-[var(--accent)] text-white" : "text-stone-500 hover:bg-stone-100 hover:text-stone-800"}`;
+  return (
+    <div className="flex items-center gap-0.5 rounded-md border border-stone-200 p-0.5" role="group" aria-label="Which day to show">
+      <Link href="/#plan" scroll={false} className={tab(!isTomorrow)} aria-current={!isTomorrow ? "true" : undefined}>Today</Link>
+      <Link href="/?plan=tomorrow#plan" scroll={false} className={tab(isTomorrow)} aria-current={isTomorrow ? "true" : undefined}>Tomorrow</Link>
+    </div>
+  );
+}
+
+export function TodaysPlan({ items, areas, day, isTomorrow, apple, routine }: {
+  items: PlanItem[]; areas: Area[]; day: string; isTomorrow: boolean; apple: ExternalEvent[]; routine?: { label: string; url: string } | null;
+}) {
+  const today = day;
   const byId = new Map(areas.map((a) => [a.id, a]));
   type Row = { kind: "plan"; key: string; sort: string; p: PlanItem } | { kind: "apple"; key: string; sort: string; e: ExternalEvent };
   const rows: Row[] = [
@@ -44,7 +59,7 @@ export function TodaysPlan({ items, areas, today, apple, routine }: { items: Pla
     })),
   ].sort((a, b) => a.sort.localeCompare(b.sort));
   return (
-    <Card id="plan" title="Today's Plan" icon={CalendarCheck} right={<Pill>Today</Pill>}>
+    <Card id="plan" title={isTomorrow ? "Tomorrow's Plan" : "Today's Plan"} icon={CalendarCheck} right={<DaySwitch isTomorrow={isTomorrow} />}>
       <p className="-mt-1 mb-3 text-xs text-stone-500">{fmt(today, { month: "short", day: "numeric", year: "numeric" })}</p>
       {routine && (
         <div className="mb-3 flex items-center gap-2.5 rounded-lg border border-stone-200 bg-stone-50/70 px-3 py-2">
@@ -59,9 +74,12 @@ export function TodaysPlan({ items, areas, today, apple, routine }: { items: Pla
       )}
       {rows.length === 0 && (
         <div className="rounded-lg border border-dashed border-stone-200 p-4 text-center text-xs text-stone-500">
-          <p>No time blocks yet. Add one below.</p>
+          <p>{isTomorrow ? "Nothing planned for tomorrow yet. Add a block below." : "No time blocks yet. Add one below."}</p>
           <form action={copyPreviousPlan} className="mt-2">
-            <SubmitButton className="btn-ghost border border-stone-200"><Copy className="mr-1 h-3 w-3" /> Copy my last plan</SubmitButton>
+            <input type="hidden" name="day" value={day} />
+            <SubmitButton className="btn-ghost border border-stone-200">
+              <Copy className="mr-1 h-3 w-3" /> {isTomorrow ? "Copy today's plan to tomorrow" : "Copy my last plan"}
+            </SubmitButton>
           </form>
         </div>
       )}
@@ -92,7 +110,7 @@ export function TodaysPlan({ items, areas, today, apple, routine }: { items: Pla
           </li>
         ))}
       </ul>
-      <AddDisclosure label="Add time block"><AddPlanForm areas={areas} /></AddDisclosure>
+      <AddDisclosure label={isTomorrow ? "Add block for tomorrow" : "Add time block"}><AddPlanForm areas={areas} day={day} /></AddDisclosure>
     </Card>
   );
 }

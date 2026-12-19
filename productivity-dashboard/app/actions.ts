@@ -92,8 +92,11 @@ export async function deletePlanItem(fd: FormData) {
   refresh();
 }
 /** Copy the most recent day's plan that has items onto today (unchecked). */
-export async function copyPreviousPlan() {
-  const today = todayISO();
+/** Copy the most recent earlier plan (within 30 days) into the given day (default today). */
+export async function copyPreviousPlan(fd?: FormData) {
+  const target = fd ? date(fd, "day") ?? todayISO() : todayISO();
+  if (target > addDays(todayISO(), 1)) return;
+  const today = target;
   const prev = await query<{ day: string }>(
     `SELECT to_char(MAX(day), 'YYYY-MM-DD') AS day FROM plan_items WHERE day < $1::date AND day >= $2::date`,
     [today, addDays(today, -30)],

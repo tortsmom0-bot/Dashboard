@@ -15,7 +15,7 @@ import { addDays, daysInMonth, monthStart, todayISO, weekDays } from "@/lib/date
 
 export const dynamic = "force-dynamic";
 
-export default async function Home({ searchParams }: { searchParams: { m?: string } }) {
+export default async function Home({ searchParams }: { searchParams: { m?: string; plan?: string } }) {
   const today = todayISO();
   const week = weekDays(today);
   const month = /^\d{4}-\d{2}$/.test(searchParams.m ?? "") ? searchParams.m! : today.slice(0, 7);
@@ -25,6 +25,9 @@ export default async function Home({ searchParams }: { searchParams: { m?: strin
   const from = week[0] < mStart ? week[0] : mStart;
   const calTo = `${month}-${String(daysInMonth(month)).padStart(2, "0")}`;
 
+  const tomorrow = addDays(today, 1);
+  const showTomorrow = searchParams.plan === "tomorrow";
+  const planDay = showTomorrow ? tomorrow : today;
   const nextMonday = addDays(week[0], 7);
   const calFrom = addDays(`${month}-01`, -7);
   await syncIfStale(30);
@@ -32,7 +35,7 @@ export default async function Home({ searchParams }: { searchParams: { m?: strin
   const [areas, activity, plan, habits, events, tasks, goals, meals, finance, notes, apple, themes] = await Promise.all([
     getAreas(), getAreaActivity(from, today), getPlan(today), getHabits(),
     getEvents(calFrom, addDays(calTo, 7)), getTasks(), getGoals(), getMeals(week), getFinance(), getNotes(),
-    getExternalEvents(calFrom < today ? calFrom : today, addDays(calTo, 7) > today ? addDays(calTo, 7) : today),
+    getExternalEvents(calFrom < today ? calFrom : today, addDays(calTo, 7) > tomorrow ? addDays(calTo, 7) : tomorrow),
     getThemes([week[0], nextMonday]),
   ]);
   const last7 = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
@@ -41,7 +44,8 @@ export default async function Home({ searchParams }: { searchParams: { m?: strin
     getSettings(),
   ]);
   const routine = morningRoutine(settings);
-  const appleToday = apple.filter((e) => e.start_date <= today && e.end_date >= today);
+  const appleOnPlanDay = apple.filter((e) => e.start_date <= planDay && e.end_date >= planDay);
+  const shownPlan = showTomorrow ? await getPlan(tomorrow) : plan;
 
   return (
     <Shell>
@@ -51,7 +55,7 @@ export default async function Home({ searchParams }: { searchParams: { m?: strin
       <LifeAreas areas={areas} activity={activity} week={week} />
 
       <div className="grid gap-4 xl:grid-cols-3 [&>*]:min-w-0">
-        <TodaysPlan items={plan} areas={areas} today={today} apple={appleToday} routine={routine} />
+        <TodaysPlan items={shownPlan} areas={areas} day={planDay} isTomorrow={showTomorrow} apple={appleOnPlanDay} routine={routine} />
         <CheckIn logs={logs} today={today} waterGoal={Number(waterGoal) || 8} />
         <Journal today={today} entries={journal} />
       </div>

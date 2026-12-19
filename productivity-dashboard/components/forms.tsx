@@ -88,7 +88,7 @@ export function AddNoteForm() {
   );
 }
 
-export function AddPlanForm({ areas }: { areas: Area[] }) {
+export function AddPlanForm({ areas, day }: { areas: Area[]; day?: string }) {
   return (
     <ResettingForm action={addPlanItem} className="space-y-2">
       <input name="title" placeholder="What, e.g. Deep work" className="input" required maxLength={200} />
@@ -98,7 +98,7 @@ export function AddPlanForm({ areas }: { areas: Area[] }) {
       </Row>
       <Row>
         <AreaSelect areas={areas} />
-        <input name="day" type="date" defaultValue={todayISO()} className="input" aria-label="Day" />
+        <input name="day" type="date" defaultValue={day ?? todayISO()} className="input" aria-label="Day" />
       </Row>
       <Save />
     </ResettingForm>
